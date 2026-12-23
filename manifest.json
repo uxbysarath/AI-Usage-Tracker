@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Gauge: AI usage in the chat box",
-  "short_name": "Gauge",
+  "name": "AI Usage Tracker for Claude, ChatGPT & Gemini",
+  "short_name": "AI Usage",
   "version": "0.2.0",
   "description": "Claude, ChatGPT and Gemini usage, right inside the chat box.",
   "icons": {
@@ -11,7 +11,7 @@
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "Gauge"
+    "default_title": "AI Usage Tracker"
   },
   "background": {
     "service_worker": "background.js"

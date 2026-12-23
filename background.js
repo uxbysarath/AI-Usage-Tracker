@@ -44,7 +44,7 @@ function updateIcon(all) {
     lines.push(s.name + ': ' + s.primary.value + ' · ' + s.primary.short);
     if (s.primary.pct !== null && (!worst || s.primary.pct > worst.pct)) worst = s.primary;
   }
-  chrome.action.setTitle({ title: lines.length ? 'Gauge\n' + lines.join('\n') : 'Gauge' });
+  chrome.action.setTitle({ title: lines.length ? 'AI Usage Tracker\n' + lines.join('\n') : 'AI Usage Tracker' });
   if (worst) chrome.action.setIcon({ imageData: { 16: ring(16, worst.pct, COLORS[worst.tone]), 32: ring(32, worst.pct, COLORS[worst.tone]) } });
   else chrome.action.setIcon({ path: { 16: 'icons/16.png', 48: 'icons/48.png', 128: 'icons/128.png' } });
 }

@@ -146,7 +146,7 @@
       const row = el('div', 'in');
       strip.replaceChildren(row);
       if (!svc.rows.length) {
-        row.append(el('span', svc.state === 'error' ? 'err' : '', svc.state === 'error' ? svc.message : 'Gauge: ' + svc.message));
+        row.append(el('span', svc.state === 'error' ? 'err' : '', svc.state === 'error' ? svc.message : 'AI Usage Tracker: ' + svc.message));
         return;
       }
       const [first, second] = svc.rows;
