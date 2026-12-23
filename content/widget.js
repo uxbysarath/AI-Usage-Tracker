@@ -8,27 +8,21 @@
 .root.dark{--bg:#262624;--fg:#f3f0ea;--mut:#a09b91;--line:#3b3a37;--track:#3d3c38;--ok:#62c192;--warn:#e3a443;--crit:#ee6e5f;--sh:0 8px 28px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.4)}
 .strip{container-type:inline-size;display:none}
 .inline .strip{display:block}
-.in{display:flex;align-items:center;gap:12px;padding:7px 14px 2px;white-space:nowrap;min-height:28px;overflow:hidden}
+.in{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 14px;color:var(--mut);font-size:12px;line-height:20px}
 .in b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
-.in b.warn{color:var(--warn)}.in b.crit{color:var(--crit)}
-.seg{display:inline-flex;align-items:center;gap:6px}
-.sp{flex:1;min-width:6px}
-.bar{position:relative;width:clamp(70px,12cqw,130px);height:6px;border-radius:3px;background:var(--track)}
-.bar i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--ok);transition:width .4s ease}
+.in b.warn,.pace.ahead{color:var(--warn)}.in b.crit,.err,.fc{color:var(--crit)}
+.seg,.others,.chip{display:inline-flex;align-items:center;gap:5px}
+.bar{position:relative;width:clamp(36px,6cqw,56px);height:4px;border-radius:3px;background:var(--track)}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:var(--ok)}
 .bar i.warn{background:var(--warn)}.bar i.crit{background:var(--crit)}
-.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--fg);opacity:.8}
-.pace.on{color:var(--ok)}.pace.ahead{color:var(--warn)}
-.fc{color:var(--crit);font-weight:550}
-.err{color:var(--crit)}
-.others{display:inline-flex;gap:6px}
-.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:11px;background:var(--track);color:var(--fg);font-size:11.5px;cursor:default}
-.chip i{width:6px;height:6px;border-radius:50%;background:var(--mut)}
-.chip i.ok{background:var(--ok)}.chip i.warn{background:var(--warn)}.chip i.crit{background:var(--crit)}
-.chip.room{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok);font-weight:550}
-@container (max-width:820px){.chip:nth-child(2){display:none}}
-@container (max-width:640px){.others{display:none}}
-@container (max-width:560px){.wk{display:none}}
-@container (max-width:400px){.rst{display:none}}
+.bar u{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--fg)}
+.pace{font-size:11px}
+.others{gap:10px;border-inline-start:1px solid var(--line);padding-inline-start:12px}
+.chip{font-size:11.5px;white-space:nowrap}
+.chip.room{color:var(--ok);font-weight:600}
+@container (max-width:740px){.chip:nth-child(2),.pace.on{display:none}}
+@container (max-width:590px){.others{display:none}}
+@container (max-width:420px){.wk .bar,.pace,.rst{display:none}.in{padding-inline:6px;column-gap:9px}}
 
 .float{display:none;position:fixed;z-index:2147483000;flex-direction:column;align-items:flex-end;gap:8px}
 .floating .float{display:flex}
@@ -141,6 +135,26 @@
       return s;
     }
 
+    function stripMetric(metric, cls) {
+      const group = seg(cls, document.createTextNode(metric.label.replace(/ · all models$/, '')), el('b', metric.tone, metric.value));
+      group.title = [metric.label, metric.value, metric.sub].filter(Boolean).join(' · ');
+      if (metric.pct !== null) {
+        const bar = el('span', 'bar');
+        bar.setAttribute('aria-hidden', 'true');
+        const fill = el('i', metric.tone);
+        fill.style.width = metric.pct + '%';
+        bar.append(fill);
+        if (metric.pace) {
+          const tick = el('u');
+          tick.style.left = Math.round(metric.pace.elapsed * 100) + '%';
+          bar.append(tick);
+          group.title += ' · Tick marks elapsed time in this window';
+        }
+        group.append(bar);
+      }
+      return group;
+    }
+
     function renderStrip(all, now) {
       const svc = all[site];
       const row = el('div', 'in');
@@ -150,29 +164,16 @@
         return;
       }
       const [first, second] = svc.rows;
-      const head = seg('main', document.createTextNode(first.counted ? first.label + ':' : first.label + ':'));
-      head.append(el('b', first.pct !== null && first.tone !== 'ok' ? first.tone : '', first.value));
-      if (first.pct !== null) {
-        const bar = el('span', 'bar');
-        const fill = el('i', first.tone === 'ok' ? '' : first.tone);
-        fill.style.width = first.pct + '%';
-        bar.append(fill);
-        if (first.pace) {
-          const tick = el('u');
-          tick.style.left = Math.round(first.pace.elapsed * 100) + '%';
-          bar.append(tick);
-        }
-        head.append(bar);
-      }
-      row.append(head);
-      if (first.pace && first.pace.forecastMs) row.append(seg('fc', document.createTextNode('⏳ ~' + g.GaugeModel.duration(first.pace.forecastMs) + ' left')));
-      row.append(el('span', 'sp'));
-      if (first.reset) row.append(seg('rst', document.createTextNode('Reset in:'), el('b', '', first.reset)));
+      row.append(stripMetric(first, 'main'));
       if (second) {
-        const wk = seg('wk', document.createTextNode(second.label.replace(/ · all models$/, '') + ':'), el('b', second.pct !== null && second.tone !== 'ok' ? second.tone : '', second.value));
-        if (second.pace) wk.append(el('span', 'pace ' + second.pace.status, second.pace.status === 'on' ? '(On track)' : '(Ahead of pace)'));
-        row.append(wk);
+        const weekly = stripMetric(second, 'wk');
+        if (second.pace) weekly.append(el('span', 'pace ' + second.pace.status, second.pace.status === 'on' ? 'On track' : 'Ahead of pace'));
+        row.append(weekly);
       }
+      if (first.pace && first.pace.forecastMs) {
+        row.append(el('span', 'fc', 'Limit in ~' + g.GaugeModel.duration(first.pace.forecastMs)));
+      }
+      if (first.reset) row.append(el('span', 'rst', 'Resets in ' + first.reset));
       const others = el('span', 'others');
       for (const k of g.GaugeModel.KEYS) {
         if (k === site) continue;
@@ -181,7 +182,7 @@
         const room = first.pct !== null && first.pct >= 85 && o.primary.pct !== null && o.primary.pct <= 50;
         const chip = el('span', 'chip' + (room ? ' room' : ''));
         chip.title = o.name + ' · ' + o.primary.label + ' ' + o.primary.value + (o.primary.sub ? ' · ' + o.primary.sub : '');
-        chip.append(el('i', o.primary.tone), document.createTextNode(room ? o.name + ' has room' : o.name + ' ' + o.primary.value));
+        chip.textContent = room ? o.name + ' has room' : o.name + ' ' + o.primary.value;
         others.append(chip);
       }
       if (others.childNodes.length) row.append(others);
