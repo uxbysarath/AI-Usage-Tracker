@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gauge</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16a8 8 0 1 1 15 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 15.5l3.6-4.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <span>Gauge</span>
+  </div>
+  <div class="hint" id="best"></div>
+</header>
+<main id="main"></main>
+<footer>
+  <label class="field">
+    <span>Show usage</span>
+    <select id="display">
+      <option value="inline">Inside the chat box</option>
+      <option value="float">Floating pill</option>
+      <option value="off">Hidden</option>
+    </select>
+  </label>
+  <label class="toggle">
+    <input type="checkbox" id="alerts">
+    <span class="sw"></span>
+    <span>Alert me at 75%, 90% and 100%</span>
+  </label>
+  <details>
+    <summary>Message caps for counted services</summary>
+    <label class="field"><span>ChatGPT, last 3 hours</span><input type="number" id="cap-chatgpt" min="0" max="9999" placeholder="Off"></label>
+    <label class="field"><span>Gemini, last 5 hours</span><input type="number" id="cap-gemini" min="0" max="9999" placeholder="Off"></label>
+  </details>
+</footer>
+<script src="../lib/model.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
