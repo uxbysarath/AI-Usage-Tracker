@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.2.2 · Local release candidate · December 30, 2026
+## 0.2.3 · Unreleased
+
+- Added a small, explicit GitHub link in the toolbar popup and linked the optional recap card to the project repository. No new permissions, trackers, or network requests while viewing the extension.
+- Updated packaging and fixture verification to use the manifest version, include the approved MIT license, and preserve the published 0.2.2 ZIP unchanged.
+- Refreshed the README, user and contributor guides, and a 15-second sample-data visual tour.
+
+## 0.2.2 · Published December 31, 2026
 
 - Added first-run consent for new and existing installations. **Not now** keeps usage off. **Disable usage** stops provider requests, send observation, alerts and activity tracking. Re-enabling usage leaves activity paused.
 - Added a separate consent check before injecting bundled ChatGPT and Gemini hooks. Scripting and host access are limited to the three existing supported sites.

@@ -55,6 +55,7 @@ test('exports a square, self-contained card with clear scope and all provider la
   assert(texts.some(([v])=>v==='My AI week'));
   assert(texts.some(([v])=>v==='7h 26m'));
   assert(texts.some(([v])=>v==='Only active time tracked in this browser.'));
+  assert(texts.some(([v])=>v==='github.com/uxbysarath/AI-Usage-Tracker'));
   for(const p of data.rows){
     assert(texts.some(([v])=>v===p.name));
     assert(texts.some(([v])=>v===p.duration));

@@ -7,11 +7,11 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.2"
+VERSION = json.loads((ROOT / "manifest.json").read_text())["version"]
 ARCHIVE = ROOT / "release" / f"ai-usage-tracker-{VERSION}.zip"
 CHECKSUM = ARCHIVE.with_suffix(".zip.sha256")
 RUNTIME = set("""
-manifest.json background.js
+manifest.json background.js LICENSE
 icons/16.png icons/48.png icons/128.png
 content/hook.js content/observations.js content/main.js content/widget.js
 content/activity.js content/clock.js
@@ -35,7 +35,7 @@ def validate(path):
         check(manifest["version"] == VERSION and manifest["manifest_version"] == 3, "Wrong version")
         check(manifest["permissions"] == ["storage", "alarms", "notifications", "scripting"], "Changed permissions")
         check(manifest["host_permissions"] == ["https://claude.ai/*", "https://chatgpt.com/*", "https://gemini.google.com/*"], "Changed hosts")
-        refs = {"manifest.json", *manifest["icons"].values()}
+        refs = {"manifest.json", "LICENSE", *manifest["icons"].values()}
         for script in manifest["content_scripts"]:
             refs.update(script["js"])
         worker = manifest["background"]["service_worker"]
@@ -46,7 +46,13 @@ def validate(path):
             refs.update(re.findall(r"""['"]([^'"]+)['"]""", group))
         popup = Path(manifest["action"]["default_popup"])
         refs.add(str(popup))
-        for link in re.findall(r'(?:src|href)="([^"]+)"', archive.read(str(popup)).decode()):
+        popup_html = archive.read(str(popup)).decode()
+        for link in re.findall(r'(?:src|href)="([^"]+)"', popup_html):
+            # A user-initiated link, not a remotely loaded dependency.
+            if link == "https://github.com/uxbysarath/AI-Usage-Tracker":
+                check(re.search(r'<a\b[^>]*href="' + re.escape(link) + r'"[^>]*>', popup_html), "GitHub URL must be an anchor")
+                check(not re.search(r'<(?:script|img|link)\b[^>]*(?:src|href)="' + re.escape(link) + r'"', popup_html), "Remote assets not allowed")
+                continue
             refs.add(str((ROOT / popup.parent / link).resolve().relative_to(ROOT)))
         check(refs == RUNTIME, f"Unexpected or missing dependency {refs ^ RUNTIME}")
     return hashlib.sha256(path.read_bytes()).hexdigest() + "  " + ARCHIVE.name + "\n"

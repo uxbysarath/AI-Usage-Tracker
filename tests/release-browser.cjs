@@ -6,7 +6,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const {pathToFileURL} = require('node:url');
-const dir = path.resolve(__dirname,'../release/ai-usage-tracker-0.2.2');
+const version=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../manifest.json'),'utf8')).version;
+const dir = path.resolve(__dirname,'../release/ai-usage-tracker-'+version);
 const fixture = process.argv.includes('--fixture');
 const args = ['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND'];
 if (process.env.SINGLE_PROCESS) args.push('--single-process','--disable-gpu');
@@ -69,7 +70,7 @@ async function run() {
         return pathToFileURL(path.join(dir,'popup/popup.html')).href;
       }
       const worker=browser.serviceWorkers()[0]||await browser.waitForEvent('serviceworker');
-      assert.equal(await worker.evaluate(()=>chrome.runtime.getManifest().version),'0.2.2');
+      assert.equal(await worker.evaluate(()=>chrome.runtime.getManifest().version),version);
       return new URL('popup/popup.html',worker.url()).href;
     };
     const url=await launch();
@@ -77,6 +78,10 @@ async function run() {
     let page=browser.pages().find(p=>p.url()===url)||await browser.newPage();
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url);
+    const github=page.getByRole('link',{name:'GitHub',exact:true});
+    assert.equal(await github.getAttribute('href'),'https://github.com/uxbysarath/AI-Usage-Tracker');
+    assert.equal(await github.getAttribute('target'),'_blank');
+    assert.equal(await github.getAttribute('rel'),'noopener noreferrer');
     const state=()=>page.evaluate(()=>chrome.storage.local.get(null));
     const off=async()=>{
       assert.equal(await page.locator('main').isVisible(),false);

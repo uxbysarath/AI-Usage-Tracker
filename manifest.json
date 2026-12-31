@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AI Usage Tracker for Claude, ChatGPT & Gemini",
   "short_name": "AI Usage",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Claude, ChatGPT and Gemini usage, beside the chat box.",
   "icons": {
     "16": "icons/16.png",

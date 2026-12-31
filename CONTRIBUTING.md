@@ -1,11 +1,30 @@
 # Contributing
 
-Load the folder containing the manifest as an unpacked extension. Run `node --test tests/*.test.cjs` before submitting changes. Existing users' saved readings and settings must remain readable. Use synthetic examples for screenshots and test cases.
+Thanks for helping make AI usage easier to understand. Small, focused contributions are welcome.
 
-The optional `tests/browser-smoke.cjs` uses Playwright and Chromium. Point PLAYWRIGHT_PATH and CHROMIUM_PATH at existing installations if they are outside the project's module path. It checks the planner preview and the production widget with fixture storage. Signed-in provider behavior requires a separate live check.
+## Get started
 
-For usage bugs, include the provider, browser, observed source label and expected result. For UI changes, include a narrow-width keyboard check. The project owner will select the license before release.
+1. Pick a [good first issue](https://github.com/uxbysarath/AI-Usage-Tracker/labels/good%20first%20issue) or open an issue describing a reproducible problem. Let others know what you're working on so efforts don't overlap.
+2. Fork the repository, clone your fork, and create a focused branch.
+3. Load the folder containing `manifest.json` from `chrome://extensions` using **Load unpacked**.
+4. Make your change and run:
 
-Run `python3 tools/package.py --check` to compare the 0.2.2 archive to the runtime allowlist, source bytes, references and checksum. Running the same command without `--check` rebuilds the local archive and checksum. Keep previews, tests and documentation outside the archive.
+```sh
+node --test tests/*.test.cjs
+```
 
-Run `node tests/compare-browser.cjs` for both preview versions and `node tests/release-browser.cjs --fixture` for the packaged popup with synthetic storage. The latter reads the extracted `release/ai-usage-tracker-0.2.2/` directory. Without `--fixture` the release test requires full Chrome for Testing with extension support and uses a temporary offline profile. The headless shell supports fixtures only.
+Use a current Node.js release with the built-in test runner. The extension itself uses Manifest V3 and plain JavaScript; no application build is required.
+
+## Verify your change
+
+- For UI, check light/dark themes, a narrow composer, keyboard focus and 200% zoom. Include a synthetic screenshot if helpful.
+- For readings, add representative fixtures and test stale, missing and error states. Preserve source labels and existing local records.
+- For privacy, keep provider requests limited to the existing approved hosts and preserve opt-in and revocation behavior. Never include real prompts, cookies, account IDs, activity exports or credentials.
+- Optional offline browser tests use Playwright and Chromium. Set `PLAYWRIGHT_PATH` and `CHROMIUM_PATH` if using existing installations. See [release QA](docs/owner-qa.md).
+- Run `python3 tools/package.py` followed by `python3 tools/package.py --check` to build and verify the **current source version**. Do not overwrite or replace the published 0.2.2 archive. Generated candidate archives, previews, tests and docs stay out of the runtime package.
+
+Open a pull request against main with a short explanation, test results, and any limitations. Keep unrelated changes out. Source contributions are under the [MIT license](LICENSE).
+
+## Report a bug safely
+
+Use the [issue template](https://github.com/uxbysarath/AI-Usage-Tracker/issues/new/choose). Include browser and extension version, provider, reading source label, expected behavior, and steps to reproduce. Redact personal information. Gemini's observed message count is not an official Google quota, and reported ChatGPT account/Codex windows can differ from model-specific limits.

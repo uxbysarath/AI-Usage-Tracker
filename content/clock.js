@@ -114,7 +114,7 @@
     });
     rule(892);
     drawText('Only active time tracked in this browser.',72,946,28,muted,500);
-    drawText('presdinworks.in/ai-usage-tracker',72,1005,27,fg,600);
+    drawText('github.com/uxbysarath/AI-Usage-Tracker',72,1005,27,fg,600);
     return true;
   }
   function mount(container, signal) {
