@@ -8,14 +8,15 @@
 
 [Try the production widget with sample data](docs/preview-case.html?site=claude&design=row&state=Fresh&level=62&dark=true)
 
-The local candidate awaits owner review and live Chrome testing. Open the [standalone comparison](review/quota-studies.html) in a browser to compare three status bars inside or below the composer. **Compare both** shows all six placements together. **Side by side** includes six inline choices. Select **Compare** to try 20 more designs in groups of four. Use the hearts to compare favorites until reload. Select **Two rows** for the original paired display. The source preview lives in `docs/preview.html`. Run `python3 tools/build-preview.py` to refresh the standalone copy. It loads the production widget with synthetic readings and in-memory controls. The preview and planner are excluded from the ZIP.
+The local candidate awaits owner approval for Chrome Web Store submission. Open the [standalone comparison](review/quota-studies.html) in a browser to compare three status bars inside or below the composer. **Compare both** shows all six placements together. **Side by side** includes six inline choices. Select **Compare** to try 20 more designs in groups of four. Use the hearts to compare favorites until reload. Select **Two rows** for the original paired display. The source preview lives in `docs/preview.html`. Run `python3 tools/build-preview.py` to refresh the standalone copy. It loads the production widget with synthetic readings and in-memory controls. The preview and planner are excluded from the ZIP.
 
 ### Install in Chrome
 
 1. Download and unzip the versioned candidate above.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the extracted folder containing `manifest.json`.
-4. Open or reload a supported site. Sign in for provider readings. Gemini starts counting after an observed send.
+4. Select **Enable usage** to allow provider checks and local message counts. **Not now** keeps tracking off. You can change your choice in the toolbar popup. **Disable usage** stops checks, send detection, alerts and the optional clock while retaining local records. Re-enabling usage leaves the clock paused.
+5. Open or reload a supported site. Sign in for provider readings. Gemini starts counting after an observed send.
 
 ### Reading the row
 
@@ -39,14 +40,14 @@ Select the clock or **AI activity** in the popup and choose **Enable activity**.
 
 - See today and this week by provider. **View recap** switches among the current day, Monday-based week, month and year. A dash means no recorded time. Totals are estimates for this browser, with partial coverage since the start date. Quota percentages do not measure token totals.
 - Trusted presses, taps, wheel or keyboard interactions on a supported site start sampling. Only visible, focused time counts, for up to 30 seconds after interaction. Overlapping tabs count once. A five-second sampling interval can miss short visits and the last few seconds before leaving. Long gaps and missing samples receive no backfill.
-- **Pause** stops activity collection across tabs. **Resume** waits for interaction. Under **View recap**, **Export JSON** saves local dates and daily totals by provider. **Clear history** asks for confirmation, deletes activity and turns it off. Hiding the row changes display only.
+- **Pause** stops activity collection across tabs. **Resume** waits for interaction. Under **View recap**, **Share card** previews a square PNG of the selected period, showing estimated total active browser time and the three provider totals. **Download PNG** creates a local 1080×1080 image. Nothing is uploaded. The card excludes token counts and account details. **Export JSON** saves local dates and daily totals by provider. **Clear history** asks for confirmation, deletes activity and turns it off. Hiding the row changes display only.
 - The clock cannot measure other devices, desktop apps, Dot, voice duration, independent Codex work or outside research. Interaction with a supported web page can count regardless of which task is on it. No manual entries or historical imports.
 
 ### Troubleshooting
 
 When Claude reports a full five-hour session without a reset time, hover over the readings or open details to see [how the session starts](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work). A countdown appears when Claude reports the time.
 
-After reloading the extension, refresh any open Gemini tabs. The tracker detects matching requests and also checks for a reply after you send a message. Both signals share one count. A reply can take until it finishes to register. Counts are estimates and can miss sends if Gemini changes its interface. The tracker cannot recover missed sends from chat history.
+After an extension update, reload open Claude, ChatGPT and Gemini tabs to replace earlier scripts. The tracker detects matching requests and also checks for a reply after you send a message. Both signals share one count. A reply can take until it finishes to register. Counts are estimates and can miss sends if Gemini changes its interface. The tracker cannot recover missed sends from chat history.
 
 For stale data, reopen the provider page while signed in. For a missing row, check display mode and reload the tab. For a problem, [open an issue](https://github.com/uxbysarath/AI-Usage-Tracker/issues) with the site, browser version and expected behavior. Keep conversations, exports and account details private.
 

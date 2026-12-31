@@ -15,7 +15,7 @@ manifest.json background.js
 icons/16.png icons/48.png icons/128.png
 content/hook.js content/observations.js content/main.js content/widget.js
 content/activity.js content/clock.js
-lib/model.js lib/provider.js lib/history.js lib/chatgpt-usage.js lib/claude-usage.js lib/activity.js
+lib/consent.js lib/model.js lib/provider.js lib/history.js lib/chatgpt-usage.js lib/claude-usage.js lib/activity.js
 popup/popup.html popup/popup.css popup/popup.js
 """.split())
 
@@ -33,13 +33,14 @@ def validate(path):
             check(archive.read(name) == (ROOT / name).read_bytes(), f"Source mismatch in {name}")
         manifest = json.loads(archive.read("manifest.json"))
         check(manifest["version"] == VERSION and manifest["manifest_version"] == 3, "Wrong version")
-        check(manifest["permissions"] == ["storage", "alarms", "notifications"], "Changed permissions")
-        check(manifest["host_permissions"] == ["https://claude.ai/*"], "Changed hosts")
+        check(manifest["permissions"] == ["storage", "alarms", "notifications", "scripting"], "Changed permissions")
+        check(manifest["host_permissions"] == ["https://claude.ai/*", "https://chatgpt.com/*", "https://gemini.google.com/*"], "Changed hosts")
         refs = {"manifest.json", *manifest["icons"].values()}
         for script in manifest["content_scripts"]:
             refs.update(script["js"])
         worker = manifest["background"]["service_worker"]
         refs.add(worker)
+        refs.update(re.findall(r"files: \['([^']+)'\]", archive.read(worker).decode()))
         imports = re.findall(r"importScripts\((.*?)\)", archive.read(worker).decode(), re.S)
         for group in imports:
             refs.update(re.findall(r"""['"]([^'"]+)['"]""", group))

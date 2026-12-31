@@ -125,7 +125,7 @@ test('sampler ignores synthetic, hidden and unfocused activity and never inspect
   let focus=true, now=start, changed, timer;
   const window={addEventListener:(name,cb)=>events[name]=cb,removeEventListener:name=>delete events[name]};
   const document={...window,visibilityState:'visible',hasFocus:()=>focus};
-  const env=vm.createContext({window,document,GaugeActivity:api,Date:{now:()=>now},
+  const env=vm.createContext({window,document,GaugeConsent:{onEnable:fn=>fn(new AbortController().signal)},GaugeActivity:api,Date:{now:()=>now},
     setTimeout:(cb,delay)=>{assert.equal(delay,5000);timer=cb;return 1},clearTimeout:()=>timer=null,
     chrome:{storage:{local:{get:async()=>({})},onChanged:{addListener:cb=>changed=cb}},
       runtime:{sendMessage:async msg=>sent.push(msg)}}});
@@ -163,16 +163,16 @@ test('sampler ignores synthetic, hidden and unfocused activity and never inspect
 
 test('manifest worker handles opt-in and measurement without triggering provider requests or quota writes',async()=>{
   const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'..','manifest.json')));
-  assert.deepEqual(manifest.permissions,['storage','alarms','notifications']);
-  const store={settings:{alerts:false},claude:{updatedAt:start}};
+  assert.deepEqual(manifest.permissions,['storage','alarms','notifications','scripting']);
+  const store={usageConsent:true,settings:{alerts:false},claude:{updatedAt:start}};
   const events={addListener(){}};
   let handle,now=start;
   const chrome={
-    runtime:{...runtime,onMessage:{addListener:cb=>handle=cb}},
+    runtime:{...runtime,onInstalled:events,onMessage:{addListener:cb=>handle=cb}},
     alarms:{get(){},onAlarm:events},action:{setTitle(){}},
     storage:{local:{get:async()=>structuredClone(store),set:async data=>Object.assign(store,structuredClone(data))},onChanged:events}
   };
-  const env=vm.createContext({chrome,importScripts:(...scripts)=>scripts.forEach(file=>run(file,env))});
+  const env=vm.createContext({AbortController,chrome,importScripts:(...scripts)=>scripts.forEach(file=>run(file,env))});
   vm.runInContext('Date.now = () => clock()',env);
   env.clock=()=>now;
   run(manifest.background.service_worker,env);
@@ -185,7 +185,7 @@ test('manifest worker handles opt-in and measurement without triggering provider
   assert.equal(await send({action:'beat',at:now,from:start},a),true);
   assert.deepEqual(store.activityDays,{[day]:{claude:5000}});
   await send({action:'clear'},a);
-  assert.deepEqual(store,{settings:{alerts:false},claude:{updatedAt:start},activityMode:null,activityDays:{}});
+  assert.deepEqual(store,{usageConsent:true,settings:{alerts:false},claude:{updatedAt:start},activityMode:null,activityDays:{}});
 });
 
 test('a failed storage write breaks credit for that interval without blocking later controls',async()=>{

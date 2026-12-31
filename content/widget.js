@@ -230,7 +230,7 @@ b{font-weight:600;color:var(--fg)}b.warn{color:var(--warn)}b.crit{color:var(--cr
     return group;
   }
 
-  function mount({ site }) {
+  function mount({ site, signal }) {
     if (document.getElementById('gauge-ext-host')) return;
     const host = el('div');
     host.id = 'gauge-ext-host';
@@ -238,7 +238,7 @@ b{font-weight:600;color:var(--fg)}b.warn{color:var(--warn)}b.crit{color:var(--cr
     const box = el('div', 'root'), strip = el('div', 'strip');
     const pill = el('button', 'pill'), clock = el('button', 'clock');
     const card = el('div', 'card'), details = el('div'), activity = el('div');
-    const clockView = g.GaugeClock.mount(activity);
+    const clockView = g.GaugeClock.mount(activity, signal);
     card.id = 'gauge-panel';
     card.tabIndex = -1;
     card.hidden = true;
@@ -385,7 +385,7 @@ b{font-weight:600;color:var(--fg)}b.warn{color:var(--warn)}b.crit{color:var(--cr
       }
     });
     for (const event of ['pointerdown', 'focusin']) {
-      document.addEventListener(event, e => { if (opened && e.target !== host) close(); }, true);
+      document.addEventListener(event, e => { if (opened && e.target !== host) close(); }, {capture:true, signal});
     }
 
     // Preserve the site's own styles when the user moves or hides the row.
@@ -408,6 +408,7 @@ b{font-weight:600;color:var(--fg)}b.warn{color:var(--warn)}b.crit{color:var(--cr
     }
 
     function anchor() {
+      if (signal?.aborted) return;
       const input = findInput();
       const surface = input && composerCard(input, site);
       if (composer !== (surface || input)) {
@@ -462,12 +463,14 @@ b{font-weight:600;color:var(--fg)}b.warn{color:var(--warn)}b.crit{color:var(--cr
     function schedule() {
       if (!t) t = setTimeout(() => { t = null; anchor(); }, 350);
     }
-    new MutationObserver(schedule).observe(document.documentElement, {
+    const structure = new MutationObserver(schedule);
+    structure.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'title', 'hidden', 'aria-valuetext', 'aria-valuenow']
     });
-    new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
-    addEventListener('resize', anchor);
-    addEventListener('scroll', () => { if (opened || floating) position(); }, true);
+    const theme = new MutationObserver(render);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+    addEventListener('resize', anchor, {signal});
+    addEventListener('scroll', () => { if (opened || floating) position(); }, {capture:true, signal});
     const resize = new ResizeObserver(() => position());
 
     const posKey = 'pos:' + site;
@@ -477,14 +480,15 @@ b{font-weight:600;color:var(--fg)}b.warn{color:var(--warn)}b.crit{color:var(--cr
       pos = s[posKey] || pos;
       anchor();
     });
-    chrome.storage.onChanged.addListener((c, area) => {
+    function changed(c, area) {
       if (area !== 'local' || !(c[site] || c.settings || c[posKey])) return;
       if (c[site]) data[site] = c[site].newValue;
       if (c[posKey]) pos = c[posKey].newValue || {right:16,bottom:16};
       if (c.settings) settings = c.settings.newValue || {};
       anchor();
-    });
-    setInterval(render, 20000);
+    }
+    chrome.storage.onChanged.addListener(changed);
+    const timer = setInterval(render, 20000);
 
     let drag = null, dragged = false;
     pill.addEventListener('click', e => {
@@ -512,7 +516,19 @@ b{font-weight:600;color:var(--fg)}b.warn{color:var(--warn)}b.crit{color:var(--cr
       drag = null;
     });
 
-    setTimeout(anchor, 3200);
+    const retry = setTimeout(anchor, 3200);
+    signal?.addEventListener('abort', () => {
+      structure.disconnect();
+      theme.disconnect();
+      resize.disconnect();
+      clearInterval(timer);
+      clearTimeout(retry);
+      clearTimeout(t);
+      chrome.storage.onChanged.removeListener(changed);
+      clockView.close();
+      layout(null, null);
+      host.remove();
+    });
   }
 
   g.GaugeWidget = { mount };

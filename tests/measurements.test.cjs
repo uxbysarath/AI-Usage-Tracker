@@ -1,3 +1,4 @@
+const enabled = {signal:new AbortController().signal, onEnable(fn){fn(this.signal)}, ready:Promise.resolve()};
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -85,9 +86,9 @@ test('observations merge concurrent tabs, ignore duplicate and foreign events', 
   const storage={get:async key=>({[key]:data[key]}),set:async patch=>Object.assign(data,patch)};
   function tab() {
     let listener;
-    const window={addEventListener:(_,cb)=>listener=cb};
+    const window={addEventListener:(name,cb)=>{if(name==='message')listener=cb}};
     const origin='https://gemini.google.com';
-    run('content/observations.js',vm.createContext({window,location:{origin,hostname:'gemini.google.com'},navigator:{locks},chrome:{storage:{local:storage}}}));
+    run('content/observations.js',vm.createContext({window,location:{origin,hostname:'gemini.google.com'},navigator:{locks},GaugeConsent:enabled,chrome:{runtime:{sendMessage:async()=>{}},storage:{local:storage}}}));
     return (id,from=origin)=>listener({source:window,origin:from,data:{gauge:1,site:'gemini',type:'send',id,t:Date.now()}});
   }
   const a=tab(), b=tab();
@@ -100,8 +101,8 @@ test('fetch hook returns original promise; counts successful retries and strips 
   const calls=[], posts=[];
   const location=new URL('https://chatgpt.com/');
   let promise;
-  const window={fetch(...args){calls.push(args);return promise},postMessage:m=>posts.push(m)};
-  const env=vm.createContext({window,location,URL,crypto});
+  const window={addEventListener(){},dispatchEvent:()=>false,fetch(...args){calls.push(args);return promise},postMessage:m=>posts.push(m)};
+  const env=vm.createContext({window,location,URL,crypto,AbortController,Event});
   run('content/hook.js',env);run('content/hook.js',env);
   const options={method:'POST',get body(){throw Error('body accessed')}};
   for(const [url,response] of [['/backend-api/conversation',{ok:false}],['/backend-api/conversation',{ok:true}],
@@ -120,7 +121,7 @@ test('fetch hook returns original promise; counts successful retries and strips 
 });
 
 test('HTTP throttling preserves the provider retry time', async () => {
-  const env = vm.createContext({fetch: async () => ({ok:false,status:429,headers:{get:()=> '120'}})});
+  const env = vm.createContext({GaugeConsent:enabled,fetch: async () => ({ok:false,status:429,headers:{get:()=> '120'}})});
   run('lib/provider.js', env);
   await assert.rejects(env.GaugeProvider.json('/usage'), e => e.status === 429 && e.retryAt >= Date.now()+119000);
 });
@@ -129,7 +130,7 @@ test('an unsuccessful ChatGPT refresh suppresses cached measurements; sign-out c
   for(const status of [401,500]) {
     let record={quotaAt:now,windows:[win],featuresAt:now,limits:[{label:'Images',remaining:5}]};
     const env=vm.createContext({
-      chrome:{storage:{local:{get:async()=>({chatgpt:record})}}},
+      GaugeConsent:enabled,chrome:{runtime:{sendMessage:async()=>{}},storage:{local:{get:async()=>({chatgpt:record})}}},
       GaugeProvider:{json:async()=>{throw Object.assign(Error('unavailable'),{status})}},
       GaugeObservations:{update:async(_,apply)=>{record=apply(record)}}
     });
@@ -144,8 +145,8 @@ test('an unsuccessful ChatGPT refresh suppresses cached measurements; sign-out c
 test('alerts ignore stale and personal readings and rearm for a new provider window', async () => {
   const notices=[], store={};
   const listener={addListener(){}};
-  const env=vm.createContext({importScripts(){},GaugeModel:model,chrome:{
-    alarms:{get(){},onAlarm:listener},runtime:{onMessage:listener},storage:{onChanged:listener,local:{
+  const env=vm.createContext({importScripts(){},GaugeConsent:enabled,GaugeModel:model,chrome:{
+    alarms:{get(){},onAlarm:listener},runtime:{onInstalled:listener,onMessage:listener},storage:{onChanged:listener,local:{
       get:async()=>store,set:async patch=>Object.assign(store,patch)
     }},action:{setTitle(){},setIcon(){}},notifications:{create:id=>notices.push(id)}
   }});
@@ -173,8 +174,8 @@ test('unknown Claude scope stays provider-labelled and missing reset stays unkno
 test('toolbar reports labelled sources without ranking provider percentages', async () => {
   let title;
   const listener={addListener(){}};
-  const env=vm.createContext({importScripts(){},GaugeModel:model,chrome:{
-    alarms:{get(){},onAlarm:listener},runtime:{onMessage:listener},
+  const env=vm.createContext({importScripts(){},GaugeConsent:enabled,GaugeModel:model,chrome:{
+    alarms:{get(){},onAlarm:listener},runtime:{onInstalled:listener,onMessage:listener},
     storage:{onChanged:listener,local:{get:async()=>({}),set:async()=>{}}},
     action:{setTitle:options=>{title=options.title}}
   }});

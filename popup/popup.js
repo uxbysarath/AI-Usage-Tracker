@@ -99,7 +99,11 @@ function render() {
 }
 
 async function load() {
-  data = await chrome.storage.local.get([...KEYS, 'settings', 'hist']);
+  const signal = GaugeConsent.signal;
+  if (!signal) return;
+  const result = await chrome.storage.local.get([...KEYS, 'settings', 'hist']);
+  if (signal.aborted) return;
+  data = result;
   render();
 }
 
@@ -117,11 +121,47 @@ for (const k of ['chatgpt', 'gemini']) {
   };
 }
 
-const clock = GaugeClock.mount($('#clock'));
-$('#activity').addEventListener('toggle', e => e.target.open ? clock.open() : clock.close());
-chrome.storage.onChanged.addListener(changes => {
+function showChoice(choice) {
+  $('#consent').hidden = choice === true;
+  $('#consent h1').textContent = choice === false ? 'Usage tracking is off' : 'Enable usage tracking?';
+  $('#decline').hidden = choice === false;
+  main.hidden = $('footer').hidden = choice !== true;
+}
+
+async function choose(enabled) {
+  // A legacy or paused clock always needs its own explicit start or resume.
+  const {activityMode} = await chrome.storage.local.get('activityMode');
+  const patch = {usageConsent:enabled};
+  if (activityMode?.enabled) patch.activityMode = {...activityMode, enabled:false};
+  await chrome.storage.local.set(patch);
+}
+$('#enable').onclick = () => choose(true);
+$('#decline').onclick = () => choose(false);
+$('#disable').onclick = () => choose(false);
+let changed = false;
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if (changes.usageConsent) {
+    changed = true;
+    showChoice(changes.usageConsent.newValue);
+  }
   if (Object.keys(changes).some(k => KEYS.includes(k) || k === 'settings' || k === 'hist')) load();
 });
-chrome.runtime.sendMessage({ type: 'refresh-claude' }).catch(() => {});
-setInterval(render, 30000);
-load();
+chrome.storage.local.get('usageConsent').then(({usageConsent}) => {
+  if (!changed) showChoice(usageConsent);
+});
+GaugeConsent.onEnable(signal => {
+  const clock = GaugeClock.mount($('#clock'), signal);
+  $('#activity').addEventListener('toggle', e => e.target.open ? clock.open() : clock.close(), {signal});
+  chrome.runtime.sendMessage({type:'refresh-claude'}).catch(() => {});
+  const timer = setInterval(render, 30000);
+  signal.addEventListener('abort', () => {
+    clearInterval(timer);
+    clock.close();
+    $('#activity').open = false;
+    $('#clock').replaceChildren();
+    main.replaceChildren();
+    data = {};
+  });
+  load();
+});

@@ -103,10 +103,11 @@ const root = path.resolve(__dirname, '..');
     });
     await page.waitForFunction(()=>document.querySelector('#gauge-ext-host').shadowRoot.querySelector('.pill')?.innerText.includes('Week') && !document.querySelector('#gauge-ext-host').shadowRoot.querySelector('.pill').innerText.includes('Session'));
     await page.setViewportSize({width:375,height:700});
-    await page.evaluate(()=>document.documentElement.style.zoom='200%');
+    await page.evaluate(async()=>{document.documentElement.style.zoom='200%';await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));});
     await more.press('Enter');
+    await host.locator('.card').waitFor({timeout:3000});
     assert.match(await host.ariaSnapshot(),/Additional limit/);
-    assert(await host.getByText('Session',{exact:true}).isVisible());
+    assert(await host.locator('.card').getByText('Session',{exact:true}).isVisible());
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.keyboard.press('Escape');
     assert.equal(await more.getAttribute('aria-expanded'),'false');
@@ -174,10 +175,68 @@ const root = path.resolve(__dirname, '..');
         }));
       }
     }
+    // Load the full content entrypoints on synthetic pages. This exercises
+    // real DOM listeners and cleanup while a tab stays open.
+    const manifest=require('../manifest.json');
+    for (const hostname of ['chatgpt.com','gemini.google.com','claude.ai']) {
+      const url='https://'+hostname+'/';
+      await page.route(url,route=>route.fulfill({contentType:'text/html',body:
+        '<form style="width:580px;border:1px solid;border-radius:20px"><textarea style="width:480px;height:80px"></textarea></form>'}));
+      await page.goto(url);
+      await page.evaluate(()=>{
+        const listeners=new Set(), data={activityMode:{enabled:true}};
+        window.calls=[];
+        window.originalOpen=XMLHttpRequest.prototype.open;
+        window.originalFetch=window.fetch=async url=>{calls.push(url);return {ok:true,json:async()=>({})}};
+        window.chrome??={};
+        chrome.runtime={onMessage:{addListener(){},removeListener(){}},sendMessage:async msg=>{
+          calls.push(msg.type);
+          if(msg.type==='start-hook') window.dispatchEvent(new Event('fixture-inject'));
+        }};
+        chrome.storage={onChanged:{addListener:fn=>listeners.add(fn),removeListener:fn=>listeners.delete(fn)},
+          local:{get:async()=>structuredClone(data),set:async patch=>{
+            Object.assign(data,patch);
+            const changes=Object.fromEntries(Object.entries(patch).map(([k,newValue])=>[k,{newValue}]));
+            for(const fn of [...listeners])fn(changes,'local');
+          }}};
+        window.changeConsent=usageConsent=>chrome.storage.local.set({usageConsent,activityMode:null});
+      });
+      const hook=require('node:fs').readFileSync(path.join(root,'content/hook.js'),'utf8');
+      await page.addScriptTag({content:"window.addEventListener('fixture-inject',()=>{"+hook+"});"});
+      for(const entry of manifest.content_scripts)for(const file of entry.js)await page.addScriptTag({path:path.join(root,file)});
+      const idle=async()=>{
+        assert.equal(await host.count(),0);
+        await page.locator('textarea').click();
+        await page.keyboard.press('Enter');
+        await page.evaluate(()=>{
+          window.dispatchEvent(new Event('gauge-refresh'));
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        assert.deepEqual(await page.evaluate(()=>[fetch===originalFetch,XMLHttpRequest.prototype.open===originalOpen,calls]),[true,true,[]]);
+      };
+      await idle();
+      await page.evaluate(()=>changeConsent(false));
+      await idle();
+      for(let cycle=0;cycle<2;cycle++){
+        await page.evaluate(()=>changeConsent(true));
+        await host.waitFor();
+        assert.equal(await host.count(),1);
+        assert.equal(await page.evaluate(()=>fetch===originalFetch),hostname==='claude.ai');
+        assert.equal(await page.evaluate(()=>XMLHttpRequest.prototype.open===originalOpen),hostname!=='gemini.google.com');
+        await page.locator('textarea').click();
+        assert(!await page.evaluate(()=>calls.includes('activity')));
+        await page.evaluate(()=>chrome.storage.local.set({activityMode:{enabled:true}}));
+        await page.locator('textarea').click();
+        assert(await page.evaluate(()=>calls.includes('activity')));
+        await page.evaluate(async()=>{await changeConsent(false);calls.length=0;});
+        await idle();
+      }
+      await page.unroute(url);
+    }
     const popupURL=pathToFileURL(path.join(root,'popup/popup.html')).href;
     await page.addInitScript(() => {
       const now=Date.now();
-      const fixture={hist:{claude:Array.from({length:6},(_,i)=>[now-(6-i)*60000,20+i])},
+      const fixture={usageConsent:true,hist:{claude:Array.from({length:6},(_,i)=>[now-(6-i)*60000,20+i])},
         claude:{updatedAt:now,windows:[{id:'five_hour',label:'Session',pct:25}]}};
       const onChange=[];
       window.chrome ??= {};
@@ -202,6 +261,6 @@ const root = path.resolve(__dirname, '..');
     await page.getByRole('button',{name:'Reset floating position'}).press('Enter');
     assert.deepEqual(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('prefs'))['pos:claude']),{right:16,bottom:16});
     assert.deepEqual(errors,[]);
-    console.log('Browser fixtures passed: planner states, accessibility tree, native indicator, zoom/reflow, theme, keyboard, hidden mode.');
+    console.log('Browser fixtures passed: planner states, accessibility tree, native indicator, zoom/reflow, theme, keyboard, hidden mode, consent and teardown on all three sites.');
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1});

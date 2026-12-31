@@ -50,6 +50,16 @@ details .field{margin-top:9px;color:var(--fg)}
 
 .bar{mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px)}
 
-#reset-position{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--mut);border-radius:6px;padding:4px 8px;align-self:start}
+#reset-position,#disable,#consent button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--mut);border-radius:6px;padding:4px 8px;align-self:start}
 :focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #clock{margin-top:10px}
+
+[hidden]{display:none!important}
+body{margin-inline:auto;max-width:100%}
+#consent{padding:4px 16px 18px;line-height:1.5}
+#consent h1{font-size:15px}
+#consent p{margin-top:10px}
+#consent div{display:flex;gap:8px;margin-top:16px}
+#consent button{padding:7px 12px;cursor:pointer}
+#consent #enable{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+@media(min-width:600px){body{margin-top:7vh}}

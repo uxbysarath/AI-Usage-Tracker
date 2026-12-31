@@ -2,8 +2,20 @@
 (function () {
   if (window.__gaugeHook) return;
   const site = { 'chatgpt.com': 'chatgpt', 'gemini.google.com': 'gemini' }[location.hostname];
-  if (!site) return;
+  if (!site || window.dispatchEvent(new Event('gauge-hook-ready', {cancelable:true}))) return;
+  // This file is only injected by the consent-checked worker. There is
+  // deliberately no page event that can install or re-enable the hooks.
+  const controller = new AbortController();
+  const {signal} = controller;
+  let restoreXHR;
+  function stop() {
+    controller.abort();
+    if (window.fetch === wrapped) window.fetch = original;
+    restoreXHR?.();
+    delete window.__gaugeHook;
+  }
   window.__gaugeHook = true;
+  window.addEventListener('gauge-stop', stop, {once:true});
   const send = site === 'chatgpt' ? /^\/backend-api\/(f\/)?conversation$/ : /\/StreamGenerate\/?$/;
   const original = window.fetch;
   function emit(payload) {
@@ -22,10 +34,11 @@
     const open = proto.open;
     const starts = new WeakMap();
     function loaded(event) {
-      if (event.isTrusted && this.status >= 200 && this.status < 300) recordSend(starts.get(this));
+      if (!signal.aborted && event.isTrusted && this.status >= 200 && this.status < 300) recordSend(starts.get(this));
     }
-    proto.open = function (method, url) {
+    const wrappedOpen = function (method, url) {
       const result = open.apply(this, arguments);
+      if (signal.aborted) return result;
       try {
         // A reused XHR can still have a listener from an aborted request.
         this.removeEventListener('load', loaded);
@@ -33,27 +46,30 @@
           const target = new URL(url, location.href);
           if (target.origin === location.origin && send.test(target.pathname)) {
             starts.set(this, Date.now());
-            this.addEventListener('load', loaded, { once: true });
+            this.addEventListener('load', loaded, { once: true, signal });
           }
         }
       } catch {}
       return result;
     };
+    proto.open = wrappedOpen;
+    restoreXHR = () => { if (proto.open === wrappedOpen) proto.open = open; };
   }
-  window.fetch = function (input, init) {
+  const wrapped = function (input, init) {
     const promise = original.apply(this, arguments);
+    if (signal.aborted) return promise;
     try {
       const url = new URL(input?.url ?? input, location.href);
       if (url.origin !== location.origin) return promise;
       const method = String(init?.method ?? input?.method ?? 'GET').toUpperCase();
       if (method === 'POST' && send.test(url.pathname)) {
         const startedAt = Date.now();
-        promise.then(res => { if (res.ok) recordSend(startedAt); }).catch(() => {});
+        promise.then(res => { if (!signal.aborted && res.ok) recordSend(startedAt); }).catch(() => {});
       } else if (site === 'chatgpt' && /^\/backend-api\/(f\/)?conversation\/init$/.test(url.pathname)) {
         promise.then(async res => {
-          if (!res.ok) return;
+          if (signal.aborted || !res.ok) return;
           const data = await res.clone().json();
-          if (!Array.isArray(data?.limits_progress)) return;
+          if (signal.aborted || !Array.isArray(data?.limits_progress)) return;
           const limits = data.limits_progress.slice(0, 32).filter(l =>
             typeof l?.feature_name === 'string' && l.feature_name.length <= 80 &&
             Number.isSafeInteger(l.remaining) && l.remaining >= 0 &&
@@ -66,4 +82,5 @@
     } catch {}
     return promise;
   };
+  window.fetch = wrapped;
 })();

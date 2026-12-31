@@ -1,6 +1,6 @@
 // No event payload is copied. A trusted interaction starts a short chain of
 // foreground samples. Blur, page suspension or a missing beat breaks the chain.
-(function () {
+GaugeConsent.onEnable(signal => {
   const { beat, idle, maxGap } = GaugeActivity;
   const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
   let enabled = false, timer, interaction, previous;
@@ -29,23 +29,28 @@
   }
   function configure(mode) {
     stop();
-    enabled = !!mode?.enabled;
+    enabled = !signal.aborted && mode?.enabled === true;
     for (const name of events) {
       if (enabled) window.addEventListener(name, interact, { capture: true, passive: true });
       else window.removeEventListener(name, interact, true);
     }
   }
-  window.addEventListener('blur', stop);
-  window.addEventListener('pagehide', stop);
-  document.addEventListener('visibilitychange', stop);
-  document.addEventListener('freeze', stop);
+  window.addEventListener('blur', stop, {signal});
+  window.addEventListener('pagehide', stop, {signal});
+  document.addEventListener('visibilitychange', stop, {signal});
+  document.addEventListener('freeze', stop, {signal});
   let configured = false;
-  chrome.storage.onChanged.addListener((changes, area) => {
+  function changed(changes, area) {
     if (area !== 'local' || !changes.activityMode) return;
     configured = true;
     configure(changes.activityMode.newValue);
+  }
+  chrome.storage.onChanged.addListener(changed);
+  signal.addEventListener('abort', () => {
+    chrome.storage.onChanged.removeListener(changed);
+    configure(null);
   });
   chrome.storage.local.get('activityMode').then(({ activityMode }) => {
-    if (!configured) configure(activityMode);
+    if (!signal.aborted && !configured) configure(activityMode);
   });
-})();
+});

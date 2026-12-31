@@ -16,6 +16,9 @@
 .activity th:first-child{text-align:left}
 .activity .total{font-size:15px;border-bottom:1px solid var(--line)}
 .activity .total th{padding-bottom:8px}
+.activity .share-preview{display:block;width:100%;height:auto;border-radius:12px;margin:12px 0 6px}
+.activity .share-status{min-height:1.2em;color:var(--mut);font-size:12px}
+.activity button:disabled{opacity:.45;cursor:not-allowed}
 `;
   function duration(ms) {
     if (!ms) return '—';
@@ -24,7 +27,97 @@
     if (!minutes) return seconds + 's';
     return minutes < 60 ? minutes + 'm' + (seconds % 60 ? ' ' + seconds % 60 + 's' : '') : Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm';
   }
-  function mount(container) {
+  // Share only the totals in the selected recap, not the underlying history,
+  // account identifiers, quota snapshots, prompts, or conversation content.
+  const cardProviders = [
+    {key:'claude', name:'Claude', color:'#DE9474'},
+    {key:'chatgpt', name:'ChatGPT', color:'#F2F2EA'},
+    {key:'gemini', name:'Gemini', color:'#83ABFF'}
+  ];
+  const cardPeriods = {day:'My AI day', week:'My AI week', month:'My AI month', year:'My AI year'};
+  function shareDuration(ms) {
+    if (!ms) return '0m';
+    if (ms < 60000) return '<1m';
+    const minutes = Math.floor(ms / 60000);
+    return minutes < 60 ? minutes + 'm' : Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm';
+  }
+  function shareSummary(days, period, since, now = new Date()) {
+    if (!Object.hasOwn(cardPeriods, period)) return null;
+    const validSince = typeof since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(since) ? since : '';
+    const safeDays = {};
+    for (const [date, row] of Object.entries(days || {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (validSince && date < validSince) || !row || typeof row !== 'object') continue;
+      safeDays[date] = {};
+      for (const {key} of cardProviders) {
+        if (Number.isSafeInteger(row[key]) && row[key] > 0) safeDays[date][key] = row[key];
+      }
+    }
+    const result = recap(safeDays, period, now);
+    if (!result.total) return null;
+    const from = validSince > result.from ? validSince : result.from;
+    const dateParts = key => {
+      const [y,m,d] = key.split('-').map(Number);
+      return {year:y, short:new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(new Date(y,m-1,d))};
+    };
+    const a = dateParts(from), b = dateParts(result.to);
+    const range = from === result.to ? b.short + ', ' + b.year :
+      a.year === b.year ? a.short + ' – ' + b.short + ', ' + b.year :
+        a.short + ', ' + a.year + ' – ' + b.short + ', ' + b.year;
+    return {period, title:cardPeriods[period], from, to:result.to, range,
+      total:result.total, duration:shareDuration(result.total),
+      rows:cardProviders.map(p => ({...p, ms:result.totals[p.key], duration:shareDuration(result.totals[p.key])}))};
+  }
+  function paintShareCard(canvas, data) {
+    if (!data) return false;
+    canvas.width = canvas.height = 1080;
+    const c = canvas.getContext('2d');
+    if (!c) return false;
+    const bg = '#141718', fg = '#F7F6F0', muted = '#BEC5C4', line = '#373E3E';
+    const font = 'system-ui, -apple-system, sans-serif';
+    const drawText = (value,x,y,size,color=fg,weight=500,align='left',maxWidth=936) => {
+      c.textAlign=align; c.textBaseline='alphabetic'; c.fillStyle=color;
+      c.font=weight+' '+size+'px '+font;
+      while (size > 20 && c.measureText(value).width > maxWidth) {
+        size -= 2; c.font=weight+' '+size+'px '+font;
+      }
+      c.fillText(value,x,y);
+    };
+    const round = (x,y,w,h,r,color) => {
+      c.fillStyle=color; c.beginPath(); c.roundRect(x,y,w,h,r); c.fill();
+    };
+    const rule = y => {c.fillStyle=line;c.fillRect(72,y,936,2);};
+    c.fillStyle=bg; c.fillRect(0,0,1080,1080);
+    // A compact brand mark echoing the extension's three ascending bars.
+    for (const [i,p] of cardProviders.entries()) round(72+i*18,86-i*9,12,26+i*9,4,p.color);
+    drawText('AI USAGE TRACKER',137,106,25,muted,650);
+    drawText('ACTIVITY RECAP',1008,106,23,muted,650,'right');
+    rule(141);
+    drawText(data.title,72,240,58,fg,700);
+    drawText(data.range,74,292,32,muted,500);
+    drawText(data.duration,66,475,154,fg,750,'left',948);
+    drawText('Estimated active browser time',76,526,32,muted,500);
+    // One proportional meter and three exact time labels. No guessed token data.
+    c.save();c.beginPath();c.roundRect(72,578,936,22,11);c.clip();
+    let x=72;
+    const positive = data.rows.filter(p=>p.ms>0);
+    positive.forEach((p,i)=>{
+      const width=i===positive.length-1 ? 1008-x : 936*p.ms/data.total;
+      c.fillStyle=p.color;c.fillRect(x,578,width,22);x+=width;
+    });
+    c.restore();
+    data.rows.forEach((p,i)=>{
+      const y=681+i*78;
+      round(72,y-25,25,25,8,p.color);
+      drawText(p.name,117,y,36,fg,600);
+      drawText(p.duration,1008,y,36,fg,650,'right');
+      if(i<2)rule(y+26);
+    });
+    rule(892);
+    drawText('Only active time tracked in this browser.',72,946,28,muted,500);
+    drawText('presdinworks.in/ai-usage-tracker',72,1005,27,fg,600);
+    return true;
+  }
+  function mount(container, signal) {
     function el(tag, text, cls) {
       const node = document.createElement(tag);
       if (text !== undefined) node.textContent = text;
@@ -33,7 +126,7 @@
     }
     const body = el('div', undefined, 'activity');
     container.append(el('style', css), body);
-    let mode, days, period, confirm, visible = false, revision = 0, table;
+    let mode, days, period, confirm, sharing, visible = false, revision = 0, table, shareButton;
     function button(label, onClick, cls) {
       const b = el('button', label, cls);
       b.type = 'button';
@@ -55,6 +148,7 @@
       table.replaceChildren(header, sum, ...g.GaugeModel.KEYS.map(key =>
         tr(el('th', g.GaugeModel.NAMES[key]), ...results.map(r => el('td', duration(r.totals[key]))))));
       if (period) table.insertBefore(el('caption', results[0].from + ' – ' + results[0].to), table.children[0]);
+      if (shareButton) shareButton.disabled = !shareSummary(days, period, mode?.since);
     }
     function download() {
       const json = JSON.stringify(exportData(mode.since, days), null, 2);
@@ -64,6 +158,29 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
+    function showShare() {
+      sharing = shareSummary(days, period, mode?.since);
+      if (sharing) draw(true);
+    }
+    function downloadCard(canvas, data, status, control) {
+      control.disabled = true;
+      const fail = () => {control.disabled = false;status.textContent = 'Could not create the image. Please try again.';};
+      try {
+        canvas.toBlob(blob=>{
+          if (!blob) return fail();
+          if (!visible || sharing !== data) return;
+          try {
+            const a = el('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'ai-usage-' + data.period + '-' + data.to + '.png';
+            a.click();
+            setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+            status.textContent = 'PNG download started.';
+            control.disabled = false;
+          } catch {fail();}
+        }, 'image/png');
+      } catch {fail();}
+    }
     async function change(action) {
       try {
         if (await chrome.runtime.sendMessage({ type: 'activity', action })) return;
@@ -71,8 +188,8 @@
       if (visible) body.append(el('p', 'Could not save. Reload and try again.', 'danger'));
     }
     function draw(focus = false) {
-      table = null;
-      const heading = el('strong', period ? 'Activity recap' : 'AI activity');
+      table = shareButton = null;
+      const heading = el('strong', sharing ? 'Share activity' : period ? 'Activity recap' : 'AI activity');
       heading.tabIndex = -1;
       body.replaceChildren(heading);
       if (!mode) {
@@ -84,6 +201,22 @@
         body.append(el('p', 'Delete all local activity totals and turn off tracking? Quota readings and send counts will stay.'),
           button('Cancel', () => { confirm = false; draw(true); }),
           button('Delete and turn off', () => change('clear'), 'danger'));
+      } else if (sharing) {
+        const data=sharing;
+        const canvas=el('canvas',undefined,'share-preview');
+        canvas.setAttribute('role','img');
+        canvas.setAttribute('aria-label',data.title + ', ' + data.range + ', ' + data.duration +
+          ' estimated active browser time. ' + data.rows.map(p=>p.name+' '+p.duration).join(', '));
+        const ok = paintShareCard(canvas,data);
+        const status=el('p',ok?'':'Could not render the image.','share-status');
+        status.setAttribute('role','status');
+        body.append(el('p','Preview only. Download a square PNG to share wherever you like. Nothing is uploaded.'));
+        if (ok) body.append(canvas);
+        const actions=el('div',undefined,'actions');
+        const control=button('Download PNG',()=>downloadCard(canvas,data,status,control),'primary');
+        control.disabled=!ok;
+        actions.append(control,button('Back to recap',()=>{sharing=null;draw(true);}));
+        body.append(actions,status);
       } else {
         body.append(el('p', (mode.enabled ? '' : 'Paused · ') + 'Browser activity estimate · This browser only'));
         if (period) {
@@ -109,8 +242,10 @@
           button(mode.enabled ? 'Pause' : 'Resume', () => change(mode.enabled ? 'pause' : 'resume')));
         body.append(actions);
         if (period) {
-          body.append(el('small', 'Export includes the start date and all daily provider totals in milliseconds.'));
-          actions.append(button('Export JSON', download), button('Clear history', () => { confirm = true; draw(true); }, 'danger'));
+          body.append(el('small', 'Share a local image of this period, or export daily totals as JSON.'));
+          shareButton=button('Share card',showShare);
+          shareButton.disabled=!shareSummary(days,period,mode.since);
+          actions.append(shareButton,button('Export JSON', download), button('Clear history', () => { confirm = true; draw(true); }, 'danger'));
         }
       }
       if (focus) heading.focus({ preventScroll: true });
@@ -123,22 +258,25 @@
       mode = data.activityMode;
       days = data.activityDays || {};
       confirm = false;
+      sharing = null;
       if (!mode) period = null;
       draw(focus);
     }
-    chrome.storage.onChanged.addListener((c, area) => {
+    function changed(c, area) {
       if (!visible || area !== 'local') return;
       if (c.activityMode) open(true);
       else if (c.activityDays) {
         days = c.activityDays.newValue || {};
         totals();
       }
-    });
+    }
+    chrome.storage.onChanged.addListener(changed);
+    signal?.addEventListener('abort', () => chrome.storage.onChanged.removeListener(changed));
     return { open, close() {
       visible = false;
-      period = table = mode = days = null;
+      period = table = mode = days = sharing = shareButton = null;
       body.replaceChildren();
     } };
   }
-  g.GaugeClock = { mount };
+  g.GaugeClock = { mount, shareSummary, paintShareCard };
 })(globalThis);

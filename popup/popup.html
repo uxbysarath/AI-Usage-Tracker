@@ -14,8 +14,15 @@
   </div>
 
 </header>
-<main id="main"></main>
-<footer>
+<section id="consent" hidden>
+  <h1>Enable usage tracking?</h1>
+  <p>AI Usage Tracker uses your existing Claude and ChatGPT sessions to read supported limits and reset times, including Claude checks in the background. It uses your Claude organization ID and ChatGPT account and session credentials for these checks.</p>
+  <p>It counts messages sent on ChatGPT and Gemini in this browser to show your usage. It checks send requests and Gemini page controls without saving chat text.</p>
+  <p>Usage records stay in this browser. No data goes to Presdin Works. Activity time is off unless you enable it separately.</p>
+  <div><button type="button" id="enable">Enable usage</button><button type="button" id="decline">Not now</button></div>
+</section>
+<main id="main" hidden></main>
+<footer hidden>
   <details id="activity"><summary>AI activity</summary><div id="clock"></div></details>
   <label class="field">
     <span>Show usage</span>
@@ -37,7 +44,9 @@
     <label class="field"><span>ChatGPT, last 3 hours</span><input type="number" id="cap-chatgpt" min="0" max="9999" placeholder="Off"></label>
     <label class="field"><span>Gemini, last 5 hours</span><input type="number" id="cap-gemini" min="0" max="9999" placeholder="Off"></label>
   </details>
+  <button id="disable" type="button">Disable usage</button>
 </footer>
+<script src="../lib/consent.js"></script>
 <script src="../lib/model.js"></script>
 <script src="../lib/activity.js"></script>
 <script src="../content/clock.js"></script>

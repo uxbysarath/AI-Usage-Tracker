@@ -2,6 +2,9 @@
 
 ## 0.2.2 · Local release candidate · December 30, 2026
 
+- Added first-run consent for new and existing installations. **Not now** keeps usage off. **Disable usage** stops provider requests, send observation, alerts and activity tracking. Re-enabling usage leaves activity paused.
+- Added a separate consent check before injecting bundled ChatGPT and Gemini hooks. Scripting and host access are limited to the three existing supported sites.
+- Added Leo’s **Share card** preview and explicit 1080×1080 PNG download for day, week, month and year. The local image contains estimated active browser time and provider totals. It excludes tokens, chats and account details.
 - Added Option A with bold remaining-quota rings, the session reset and an icon-only activity button.
 - Hover or focus to reveal the weekly reset inline when space allows. Click for full details, including the Codex account label for ChatGPT.
 - Grouped session and weekly readings on the left, with the activity clock on the right.
@@ -10,13 +13,8 @@
 - Simplified Gemini to a local message count over the last five hours, or a count against a user-defined personal target; it does not display an official Google limit.
 - Added space above the readings and explained Claude's five-hour session when the reset time is missing.
 - The row defaults to the bottom of the composer. Choose below the composer, floating or hidden in the toolbar popup.
-- Provider requests, permissions, saved settings and activity collection are unchanged.
-
-- Prepared five 1280×800 store screenshots and a 440×280 promo tile from the verified 0.2.2 runtime with synthetic data; updated listing media references and drafted privacy/permission dashboard answers. No runtime or package changes. Live-provider QA and consent-policy review remain pending.
-- Public product, privacy and terms pages deployed on Presdin Works main commit 840c1d8; confirmed public HTTP 200 for all three routes, home and sitemap.
-
-- Clean Chrome for Testing 159 smoke passed (isolated signed-out profile): exact candidate worker, popup, scheduled refresh and opt-in activity default; live provider accuracy remains pending.
-- Latest candidate package integrity verified and 51 automated tests passed; publishing still requires a first-run consent review and final store disclosures.
+- Updated the public privacy policy, listing disclosures and store screenshots with synthetic data. Regenerated the standalone preview and verified the ZIP against source and the unpacked release folder.
+- Added consent lifecycle and cancellation tests alongside the share-card tests. See [release checks](docs/owner-qa.md) for browser coverage.
 
 ## 0.2.1 · Local release candidate · December 30, 2026
 

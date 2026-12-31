@@ -10,8 +10,6 @@ node_modules/
 
 # Local planning/review and previous candidate artifacts
 /ROADMAP.md
-/docs/store-listing.md
-/docs/store-disclosures.md
 /docs/media/
 /review/*.zip
 /review/*.patch

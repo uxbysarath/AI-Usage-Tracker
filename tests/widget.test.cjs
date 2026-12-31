@@ -1,3 +1,4 @@
+const enabled = {signal:new AbortController().signal, onEnable(fn){fn(this.signal)}, ready:Promise.resolve()};
 // Exercise the production mount and mutation callbacks with a synthetic composer.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -6,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 async function fixture(site = 'claude') {
-  const listeners = [], docEvents = {}, changes = [], pending = [];
+  const listeners = [], docEvents = {}, changes = [], pending = [], downloads = [];
   let focused;
   const attr = (el, name) => el.getAttribute(name);
 
@@ -61,7 +62,15 @@ async function fixture(site = 'claude') {
     showPopover() { this.showing=true; }
     hidePopover() { this.showing=false; }
     addEventListener(name, fn) { this.events[name]=fn; }
-    click() { this.events.click({detail:1}); }
+    click() {
+      if (this.tag==='a') {downloads.push({href:this.href,filename:this.download});return;}
+      if (!this.disabled) this.events.click({detail:1});
+    }
+    getContext() {
+      if(this.tag!=='canvas') return null;
+      return {beginPath(){},roundRect(){},fill(){},save(){},restore(){},clip(){},fillRect(){},fillText(){},measureText(v){return {width:v.length*15};}};
+    }
+    toBlob(cb,type) { cb({type}); }
     setAttribute(k,v) { this.attributes[k]=v; }
     getAttribute(k) { return this.attributes[k]; }
   }
@@ -97,6 +106,7 @@ async function fixture(site = 'claude') {
     MutationObserver:class {constructor(fn){this.fn=fn} observe(_,opts){if(opts.childList)changed=this.fn}},
     getComputedStyle:node=>({display:node.display||'block',flexDirection:'row',backgroundColor:'rgb(255,255,255)',
       paddingBottom:node.style.paddingBottom,borderTopLeftRadius:node.compact?'12px':node.tag==='form'?'18px':'0px'}),
+    URL:{createObjectURL:blob=>'blob:test-'+blob.type,revokeObjectURL(){}},
     setTimeout:fn=>pending.push(fn),setInterval(){},addEventListener(){},innerHeight:800,innerWidth:900
   });
   for(const file of ['lib/model.js','lib/activity.js','content/clock.js','content/widget.js']) {
@@ -115,7 +125,7 @@ async function fixture(site = 'claude') {
     flush();
     return node;
   };
-  return {env,host,find,button,native,update,changes,flush,descendants,html,replaceComposer,
+  return {env,host,find,button,native,update,changes,downloads,flush,descendants,html,replaceComposer,
     parent:()=>panel,form:()=>input.parentElement,focus:()=>focused,docEvents,attr};
 }
 
@@ -236,7 +246,7 @@ test('Gemini XHR and fetch sends reach local storage once and update the five-ho
     }
   }
   const window = {
-    XMLHttpRequest:XHR, fetch:async () => ({ok:true}),
+    dispatchEvent:()=>false, XMLHttpRequest:XHR, fetch:async () => ({ok:true}),
     addEventListener(name, fn) { if (name === 'message') receive = fn; },
     postMessage(data, origin) {
       posts.push(data);
@@ -246,8 +256,8 @@ test('Gemini XHR and fetch sends reach local storage once and update the five-ho
   const local = env.chrome.storage.local;
   local.set = async patch=>update(patch);
   const locks = {request:(_,fn)=>queue=queue.then(fn)};
-  run('content/observations.js', vm.createContext({window,location,navigator:{locks},chrome:{storage:{local}}}));
-  const main = vm.createContext({window,location,URL,crypto});
+  run('content/observations.js', vm.createContext({window,location,navigator:{locks},GaugeConsent:enabled,chrome:{runtime:{sendMessage:async()=>{}},storage:{local}}}));
+  const main = vm.createContext({window,location,URL,crypto,AbortController,Event});
   run('content/hook.js',main);
   run('content/hook.js',main);
   const xhr = new XHR();
@@ -488,7 +498,7 @@ async function geminiConversation(){
     querySelectorAll:selector=>selector.includes('user-query')?questions:selector.includes('model-response')?responses:actions
   };
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../content/observations.js'),'utf8'),vm.createContext({
-    window,document,location,crypto,navigator:{locks},chrome:{storage:{local}},Date:{now:()=>now},
+    window,document,location,crypto,navigator:{locks},GaugeConsent:enabled,chrome:{runtime:{sendMessage:async()=>{}},storage:{local}},Date:{now:()=>now},
     setTimeout:fn=>pending=fn,clearTimeout:()=>pending=null
   }));
   return {
@@ -555,4 +565,32 @@ test('Gemini ignores newlines, failed and cancelled sends, navigation and untrus
   g.click('stop-button');g.busy(false);g.actions();await g.tick();
   g.key();g.navigate();g.question();g.reply();g.actions();await g.tick();
   assert.equal((await g.sends()).length,0);
+});
+
+
+test('recap share preview freezes selected data and downloads PNG only with explicit action',async()=>{
+  const {find,button,update,downloads,descendants,host}=await fixture();
+  const today = new Date().toLocaleDateString('en-CA');
+  update({activityMode:{enabled:true,since:today},activityDays:{[today]:{claude:120000,chatgpt:60000}}});
+  find('clock').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  button('View recap').click();
+  assert(button('Share card'));
+  button('Share card').click();
+  assert.match(find('activity').textContent,/Share activity.*Nothing is uploaded/);
+  assert.equal(downloads.length,0);
+  const canvas=descendants(host.shadowRoot).find(n=>n.tag==='canvas');
+  assert.equal(canvas.width,1080);
+  assert.match(canvas.getAttribute('aria-label'),/3m estimated active browser time.*Claude 2m.*ChatGPT 1m.*Gemini 0m/);
+  update({activityDays:{[today]:{claude:240000,chatgpt:60000}}});
+  assert.match(canvas.getAttribute('aria-label'),/3m estimated/);
+  button('Download PNG').click();
+  assert.deepEqual(downloads,[{href:'blob:test-image/png',filename:'ai-usage-week-'+today+'.png'}]);
+  button('Back to recap').click();
+  assert.match(find('activity').textContent,/5m/);
+  button('Share card').click();
+  assert.match(descendants(host.shadowRoot).find(n=>n.tag==='canvas').getAttribute('aria-label'),/5m estimated/);
+  button('Back to recap').click();
+  update({activityDays:{}});
+  assert.equal(button('Share card').disabled,true);
 });

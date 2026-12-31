@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:process.env.SINGLE_PROCESS ? ['--single-process','--disable-gpu'] : []});
   try {
     const page=await browser.newPage({viewport:{width:1280,height:840},offline:true});
     const errors=[];
