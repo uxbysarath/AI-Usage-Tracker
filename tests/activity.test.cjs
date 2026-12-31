@@ -106,6 +106,39 @@ test('local midnight and year split, Monday weeks, missing periods and export wh
   assert.equal(JSON.parse(json).dailyMs['2027-01-02'].chatgpt,5000);
 });
 
+test('five-second heartbeats span both daylight-saving transitions without shifting days',async()=>{
+  const old=process.env.TZ;
+  try {
+    process.env.TZ='America/New_York';
+    for (const [date,utc,before,after] of [
+      ['2026-03-08','2026-03-08T06:59:58Z',300,240],
+      ['2026-11-01','2026-11-01T05:59:58Z',240,300]
+    ]) {
+      const base=Date.parse(utc);
+      const end=new Date(base+5000);
+      assert.equal(new Date(base).getTimezoneOffset(),before);
+      assert.equal(end.getTimezoneOffset(),after);
+
+      const {store,action,pulse}=fixture(base);
+      await action('enable');
+      await pulse(a,0);
+      assert.equal(await pulse(a,5000,0),true);
+      const expected={[date]:{claude:5000}};
+      assert.deepEqual(store.activityDays,expected);
+      for (const period of ['day','week']) {
+        const recap=api.recap(store.activityDays,period,end);
+        assert.equal(recap.to,date);
+        assert.equal(recap.total,5000);
+        assert.equal(recap.totals.claude,5000);
+      }
+      const exported=JSON.parse(JSON.stringify(api.exportData(store.activityMode.since,store.activityDays)));
+      assert.deepEqual(exported.dailyMs,expected);
+    }
+  } finally {
+    if(old===undefined) delete process.env.TZ; else process.env.TZ=old;
+  }
+});
+
 test('timezone changes keep recorded dates fixed and bucket new samples by local date',async()=>{
   const old=process.env.TZ;
   try {
