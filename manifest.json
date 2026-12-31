@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "AI Usage Tracker for Claude, ChatGPT & Gemini",
   "short_name": "AI Usage",
-  "version": "0.2.0",
-  "description": "Claude, ChatGPT and Gemini usage, right inside the chat box.",
+  "version": "0.2.2",
+  "description": "Claude, ChatGPT and Gemini usage, beside the chat box.",
   "icons": {
     "16": "icons/16.png",
     "48": "icons/48.png",
@@ -39,15 +39,29 @@
     },
     {
       "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "content/observations.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
         "https://claude.ai/*",
         "https://chatgpt.com/*",
         "https://gemini.google.com/*"
       ],
       "js": [
         "lib/model.js",
+        "lib/provider.js",
         "lib/history.js",
         "lib/claude-usage.js",
         "lib/chatgpt-usage.js",
+        "lib/activity.js",
+        "content/activity.js",
+        "content/clock.js",
         "content/widget.js",
         "content/main.js"
       ],

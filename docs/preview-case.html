@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Composer fixture</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,sans-serif;color:#222;background:white}
+body.claude{background:#faf9f5;--accent:#bc6040}
+body.gemini{--accent:#3266ce}
+body.dark{background:#20201f;color:#faf9f5;color-scheme:dark}
+header{padding:18px 22px;font-weight:550}
+section{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(680px,94%);min-height:160px}
+form{background:#fff;border:1px solid #dededc;border-radius:24px;box-shadow:0 3px 12px #00000009;padding:14px 16px 10px}
+.dark form{background:#292928;border-color:#454544}
+.claude form{border-radius:18px}
+.gemini form{border-radius:32px}
+textarea{font:16px/1.5 system-ui;resize:none;background:none;display:block;border:none;padding:0;width:100%;height:52px;color:inherit}
+footer{display:flex;align-items:center;gap:12px;font-size:12px}
+i{font:22px system-ui;margin-right:auto}
+button{font:inherit;color:inherit;border:none;background:none;padding:0}
+b{display:grid;place-content:center;height:32px;width:32px;border-radius:50%;background:var(--accent,#232323);color:white;font:20px system-ui}
+/* The icon comparison reserves space in this synthetic footer only. */
+.visual footer{flex-wrap:wrap;gap:8px}
+.visual footer b{margin-left:auto}
+.visual footer i{margin-right:0}
+.visual footer .end{display:flex;align-items:center;margin-left:auto;padding-left:188px}
+.visual #gauge-ext-host{position:relative;height:0}
+.visual section{min-height:140px}
+</style>
+<header></header>
+<section><form><textarea aria-label="Synthetic composer"></textarea><footer><i>＋</i><b>↑</b></footer></form></section>
+<script src="../lib/model.js"></script>
+<script src="../lib/activity.js"></script>
+<script src="../content/clock.js"></script>
+<script src="../content/widget.js"></script>
+<script src="icon-directions.js"></script>
+<script src="quota-symbols.js"></script>
+<script src="quota-icons.js"></script>
+<script>
+const params=new URLSearchParams(location.search);
+const design=params.get('design');
+const visual=QuotaIcons.designs.includes(design) || QuotaIcons.previous.includes(design);
+const site=params.get('site') || 'claude', state=params.get('state');
+const flag=name=>params.get(name)==='true';
+document.body.className=site+(flag('dark')?' dark':'');
+document.querySelector('header').textContent=GaugeModel.NAMES[site]+'  /  Example';
+document.querySelector('textarea').placeholder={claude:'Reply…',gemini:'Ask Gemini',chatgpt:'Ask anything'}[site];
+const level=params.get('level');
+const setLevel=level!==null && /^\d{1,3}$/.test(level) && Number(level)<=100;
+const weekly=site==='chatgpt' && setLevel;
+const sessionUsed=setLevel?100-Number(level):80;
+if(flag('native') && site!=='gemini' && state==='Fresh') {
+  const labels=site==='claude'?['Session '+sessionUsed+'% used','Weekly 41% used']:weekly?['Codex weekly '+(100-Number(level))+'% used']:['Codex 5h 38% used'];
+  for(const label of labels) {
+    const control=document.createElement('button');
+    control.type='button';control.textContent=label;control.setAttribute('aria-label',label);
+    document.querySelector('footer b').before(control);
+  }
+}
+const now=Date.now(),hour=3600000, at=state==='Stale'?now-hour:now;
+const example={
+  claude:{updatedAt:at,windows:[
+    {id:'five_hour',label:'Session',pct:sessionUsed,lenMs:5*hour,resetsAt:sessionUsed===0?null:now+2*hour},
+    {id:'seven_day',label:'Weekly · all models',pct:41,lenMs:168*hour,resetsAt:now+72*hour},
+    {id:'seven_day_opus',label:'Weekly · Opus',pct:12,resetsAt:now+72*hour}]},
+  chatgpt:{quotaAt:at,windows:[
+    {id:'primary',label:'5h limit',pct:38,lenMs:5*hour,resetsAt:now+4*hour},
+    {id:'secondary',label:'Weekly',pct:27,lenMs:168*hour,resetsAt:now+120*hour}],
+    featuresAt:now,limits:[{label:'Image generations',remaining:3,resetsAt:now+hour}]},
+  gemini:{countAt:now,sends:Array.from({length:6},(_,i)=>now-i*hour/2)}
+};
+if(weekly) example.chatgpt.windows=[{...example.chatgpt.windows[1],pct:100-Number(level)}];
+if(visual) {
+  document.body.classList.add('visual');
+  const end=document.createElement('span'), sendIcon=document.querySelector('footer b');
+  end.className='end';
+  sendIcon.replaceWith(end);
+  end.append(sendIcon);
+}
+const date=n=>{const d=new Date(now);d.setDate(d.getDate()-n);return d.toLocaleDateString('sv-SE')};
+const store=state==='Unavailable'?{[site]:{}}:{[site]:example[site]};
+if(visual)store.settings={display:'below'};
+if(site==='gemini' && state==='Fresh' && flag('target')){
+  store.settings={...store.settings,caps:{gemini:50}};
+  store.gemini.sends=Array.from({length:12},(_,i)=>now-i*hour/4);
+}
+if(flag('enabled')) {
+  store.activityMode={enabled:true,since:date(15)};
+  store.activityDays={[date(0)]:{claude:1440000,chatgpt:720000,gemini:360000},
+    [date(1)]:{claude:2100000,chatgpt:1500000},[date(8)]:{gemini:1800000}};
+}
+const listeners=[];
+window.chrome ??= {};
+chrome.storage={local:{get:async()=>structuredClone(store),set:async patch=>{
+  Object.assign(store,patch);
+  const changes=Object.fromEntries(Object.entries(patch).map(([k,v])=>[k,{newValue:v}]));
+  listeners.forEach(cb=>cb(changes,'local'));
+}},onChanged:{addListener:fn=>listeners.push(fn)}};
+chrome.runtime={getURL:name=>'fixture/'+name};
+const send=GaugeActivity.recorder(chrome.storage.local);
+chrome.runtime.sendMessage=msg=>send(msg,{url:'fixture/popup/popup.html'});
+// Only the synthetic fixture retains its own shadow reference to open the recap example.
+const attach=Element.prototype.attachShadow;
+let shadow;
+Element.prototype.attachShadow=function(opts){return shadow=attach.call(this,opts)};
+GaugeWidget.mount({site});
+Element.prototype.attachShadow=attach;
+if(visual) QuotaIcons.mount(shadow,site,store,design);
+const panel=params.get('panel');
+if(panel==='reading' || panel==='clock') setTimeout(()=>{
+  shadow.querySelector(panel==='clock'?'.clock':'.pill').click();
+},100);
+else if(flag('recap')) setTimeout(()=>{
+  shadow.querySelector('.clock').click();
+  queueMicrotask(()=>shadow.querySelector('.primary')?.click());
+},100);
+</script>
+</html>

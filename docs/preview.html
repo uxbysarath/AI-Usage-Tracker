@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quota studies · AI Usage Tracker</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f4f5f7;--surface:white;--ink:#1d2027;--muted:#59616e;--line:#dbdfe6;--accent:#354fc2;--selected:#e6ebff}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body.dark{color-scheme:dark;--paper:#151619;--surface:#24262b;--ink:#f6f6f6;--muted:#bbbfca;--line:#383a41;--accent:#b6c6ff;--selected:#323856}
+main{max-width:1090px;padding:0 24px 40px;margin:auto}
+header,.row,.tools,nav,.group,.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{padding:24px 0;border-bottom:1px solid var(--line)}
+.brand{font-weight:650;letter-spacing:-.02em;font-size:16px}
+small,.num{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.08em}
+small,p{color:var(--muted)}
+h1,h2,h3,p{margin:0}
+h1{font:normal clamp(40px,6vw,66px)/1.15 Georgia,serif;letter-spacing:-.05em;margin:30px 0 6px}
+h2{font-size:22px;letter-spacing:-.04em}
+h3{font-size:17px;letter-spacing:-.025em}
+p{max-width:68ch}
+button,select,label{font:550 13px/1.4 system-ui,sans-serif;cursor:pointer;color:inherit}
+button,select{padding:8px 13px;border-radius:9px;background:var(--surface);border:1px solid var(--line)}
+button:hover,select:hover{border-color:var(--accent)}
+button[aria-pressed=true]{color:var(--accent);background:var(--selected);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input{accent-color:var(--accent);vertical-align:middle}
+nav{margin:24px 0 0;gap:5px}
+nav button{background:none;border-color:transparent}
+.toolbar{position:sticky;top:0;background:var(--paper);padding:14px 0;z-index:1;gap:8px}
+.group{background:var(--surface);padding:8px 14px;border:1px solid var(--line);border-radius:10px;flex:1;gap:10px;min-width:min(290px,100%)}
+.group input{flex:1;width:90px;cursor:pointer}
+output{font-weight:650;color:var(--accent);min-width:4ch;text-align:right}
+#gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 30px;margin-top:10px}
+article{min-width:0;container-type:inline-size}
+article .row{padding:0 5px 9px;gap:4px}
+.num{color:var(--accent)}
+article button{background:none;border:none;font-size:12px;padding:6px 9px;color:var(--muted)}
+:where(#gallery,#studies) article button:hover{background:var(--selected);color:var(--accent)}
+.composer{position:relative;border:1px solid var(--line);border-radius:24px;padding:14px 16px 10px;
+  box-shadow:0 3px 12px #00000009;background:var(--surface)}
+.composer:has(textarea:focus-visible){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.composer textarea{display:block;width:100%;height:52px;resize:none;outline:none;margin:0;padding:0 2px;
+  background:transparent;color:var(--ink);border:none;font:16px/1.5 system-ui,sans-serif}
+.composer textarea::placeholder{color:var(--muted);opacity:.84}
+.actions,.sample,.demo,.clock,.send,.attach{display:flex;align-items:center}
+.actions{gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.attach{margin-right:auto;width:22px;justify-content:center}
+.send{width:32px;height:32px;margin-left:6px;justify-content:center;border-radius:50%;background:var(--ink);color:var(--surface)}
+.demo,.clock{height:32px;padding:0 8px;justify-content:center}
+.sample{gap:6px;white-space:nowrap;font:500 12px/16px system-ui,sans-serif}
+.tip{position:absolute;bottom:calc(100% + 5px);right:12px;max-width:calc(100% - 24px);padding:7px 13px;
+  border-radius:18px;background:var(--ink);color:var(--surface);font-weight:500;visibility:hidden;pointer-events:none;font-size:12px}
+.demo:hover .tip,.demo:focus-visible .tip{visibility:visible}
+.compact #gallery{max-width:710px;margin-inline:auto}
+.compact article{max-width:340px;width:100%;justify-self:center}
+@container(max-width:315px){.composer{padding-inline:10px}.demo,.clock{padding-inline:4px}.send{margin-left:2px}.sample{gap:4px}}
+footer{color:var(--muted);padding:25px 0;font-size:12px}
+#ideas{margin:24px auto}
+#ideas h2{padding:20px 0 10px}
+.idea{display:grid;grid-template-columns:minmax(160px,1fr) 2fr 2fr;gap:16px;border-top:1px solid var(--line);padding:14px 0;align-items:baseline}
+.idea strong{display:flex;gap:10px;align-items:baseline}
+.idea button{padding:0;color:var(--accent);border:none;background:none;text-align:left}
+dialog{width:min(930px,96vw);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;max-height:96dvh}
+dialog::backdrop{background:#10152587}
+dialog .tools{gap:10px;margin:14px 0}
+dialog p{font-size:13px;margin-top:12px}
+iframe{width:100%;height:clamp(380px,60dvh,620px);display:block;border:1px solid var(--line);border-radius:16px;margin:auto;background:var(--surface)}
+[hidden]{display:none!important}
+@media(max-width:800px){main{padding-inline:15px}.toolbar{position:static}}
+@media(max-width:700px){#gallery{grid-template-columns:1fr}.idea{grid-template-columns:1fr;gap:4px}nav{gap:3px}nav button{padding:7px 9px}}
+
+#paired{padding-top:18px}
+#paired .tools{gap:8px}
+#pairedStage{max-width:740px;margin:44px auto 0}
+#pairedStage.small{max-width:340px}
+#pairedComposer{container-type:inline-size;background:var(--surface);border:1px solid var(--line);border-radius:23px;box-shadow:0 4px 14px #14223209;padding:16px 16px 11px}
+#pairedComposer:has(textarea:focus-visible){border-color:var(--accent)}
+#pairedPrompt{font:16px/1.45 system-ui,sans-serif;width:100%;height:64px;background:none;color:inherit;border:none;resize:none;outline:none;display:block;padding:0 2px}
+#pairedPrompt::placeholder{color:var(--muted);opacity:.85}
+.pair-actions,.readings,.period,.mini,.countdown,#pairedClock{display:flex;align-items:center}
+.pair-actions{gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.pair-actions .attach{margin-right:auto}
+.pair-actions .send{margin:0}
+[data-provider=claude] .send{background:#bd5f3e;color:#fff;border-radius:10px}
+.readings{gap:5px;color:var(--muted)}
+#pairedQuota,#pairedClock{border:0;background:none;padding:3px 6px;color:inherit;border-radius:8px}
+#pairedClock{height:32px;justify-content:center;width:32px}
+#pairedQuota:hover,#pairedClock:hover{background:var(--paper)}
+#pairedQuota{display:grid;grid-template-columns:max-content minmax(7ch,max-content) minmax(8.5ch,max-content);gap:1px 11px;align-items:center;text-align:left;font:500 12px/16px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#pairedQuota strong{color:var(--ink);font-weight:650;text-align:right}
+#pairedQuota .single{grid-column:1/-1}
+#pairedQuota .native-value{background:var(--selected);border-radius:4px;padding:0 3px}
+.period,.countdown{gap:6px;white-space:nowrap}
+.countdown{gap:4px}
+.countdown svg{width:13px;height:13px;flex:none}
+.mini{height:4px;width:23px;border-radius:3px;background:var(--line);overflow:hidden}
+.mini span{background:#287e70;height:100%;border-radius:inherit}
+.dark .mini span{background:#71c9b4}
+.mini .warn{background:#ce841d}.mini .low{background:#d35942}
+.hair{width:1px;height:24px;background:var(--line)}
+#pairedNote{font-size:13px;margin:12px auto 0;text-align:center;min-height:3em}
+#pairedControls{display:flex;flex-wrap:wrap;gap:12px;max-width:740px;margin:16px auto}
+#pairedControls .group{min-width:min(255px,100%)}
+.pair-card{--bg:var(--surface);--fg:var(--ink);--mut:var(--muted);--crit:#b84135;width:min(100%,350px);margin:10px 0 0 auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;font-size:13px}
+.pair-card p{margin-top:8px}
+.dark .pair-card{--crit:#ff9686}
+@container(max-width:365px){
+  .mini{display:none}
+  #pairedQuota{gap:2px 7px;padding-inline:2px;grid-template-columns:max-content max-content max-content}
+  .pair-actions,.readings{gap:4px}
+  #pairedClock{width:26px;padding:3px}
+}
+@container(max-width:270px){
+  .hair{display:none}
+  .readings{flex-wrap:wrap;justify-content:flex-end}
+  #pairedQuota{font-size:11.5px;column-gap:5px}
+  #pairedQuota .single{white-space:normal}
+}
+</style>
+<link rel="stylesheet" href="compare.css">
+<main>
+<header>
+<div class="tools brand"><img src="../icons/48.png" width="29" alt="">AI Usage Tracker</div>
+<nav aria-label="Preview sections">
+<button id="bars" aria-pressed="true">Status bars</button>
+<button id="inline" aria-pressed="false">Side by side</button>
+<button id="compare" aria-pressed="false">Compare</button>
+<button id="pair" aria-pressed="false">Two rows</button>
+<details id="archive"><summary>Earlier studies</summary><div class="tools">
+<button id="all" aria-pressed="false">Earlier icons · 10</button>
+<button id="saved" aria-pressed="false">Pinned · 0</button>
+<button id="index" aria-pressed="false">Earlier ideas · 25</button>
+<button id="original">Current row ↗</button>
+</div></details>
+</nav>
+</header>
+<section id="paired" aria-label="Quota preview">
+<div class="row study-head">
+<h1 id="studyTitle">Quota indicators</h1>
+<div class="tools">
+<select id="pairedSite" aria-label="Example provider"><option value="claude">Claude</option><option value="chatgpt">ChatGPT</option><option value="gemini">Gemini</option></select>
+<select id="pairedState" aria-label="Example data">
+<option value="both">Both windows</option><option value="weekly">Weekly only</option>
+<option value="native">Native percentages</option><option value="unknown">Missing reset</option>
+<option value="stale">Stale</option><option value="missing">Unavailable</option></select>
+<button id="pairedDark" aria-pressed="false">Dark</button>
+<button id="pairedSmall" aria-pressed="false">Narrow</button>
+<button id="showClock" aria-pressed="false">Clock</button>
+</div>
+</div>
+<div id="pairedControls">
+<div class="group"><label id="firstLabel" for="firstAmount">Session left</label><input type="range" min="0" max="100" value="62" id="firstAmount"><output for="firstAmount" id="firstValue">62%</output></div>
+<div class="group"><label for="weekAmount" id="weekLabel">Weekly left</label><input type="range" min="0" max="100" value="38" id="weekAmount"><output for="weekAmount" id="weekValue">38%</output></div>
+</div>
+<section id="barStudy" aria-label="Status bar placement">
+<div id="barPlacement" role="group" aria-label="Status bar placement">
+<button id="barInside" aria-pressed="true">Inside</button>
+<button id="barBelow" aria-pressed="false">Below</button>
+<button id="barBoth" aria-pressed="false">Compare both</button>
+</div>
+<div id="circlePicker" role="group" aria-label="Option A circle styles">
+<div class="circle-label">A · Circle <span id="circleName"></span></div>
+<div id="circleChoices"></div>
+</div>
+<div id="barExamples"></div>
+</section>
+<div id="comparison">
+<div class="row filters"><div id="collections" role="group" aria-label="Design groups"></div>
+<button id="shortlist" aria-pressed="false">Favorites · 0</button></div>
+<div id="studies"></div>
+<p id="noPicks" hidden>Choose a heart beside any design to compare your favorites here.</p>
+</div>
+<div id="baseline" hidden>
+<div id="pairedStage">
+<div id="pairedComposer">
+<textarea id="pairedPrompt" placeholder="Reply…" aria-label="Sample prompt" autocomplete="off" spellcheck="false"></textarea>
+<div class="pair-actions">
+<span class="attach" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 11H19 M11 3V19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+<div class="readings">
+<button id="inlineQuota" aria-expanded="false" aria-controls="pairedDetails"></button>
+<span class="activity-divider" aria-hidden="true"></span>
+<button id="inlineClock" aria-label="Today’s AI activity" title="Today’s AI activity" aria-expanded="false" aria-controls="inlineActivity"></button>
+<button id="pairedQuota" aria-expanded="false" aria-controls="pairedDetails"></button>
+<span aria-hidden="true" class="hair"></span>
+<button id="pairedClock" aria-label="AI activity" title="AI activity" aria-expanded="false" aria-controls="pairedActivity"><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="9" r="7.3"/><path d="M9 5v4l3.2 1.8"/></svg></button>
+</div>
+<span class="send" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 18V4 M5 10L11 4L17 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+</div>
+</div>
+<div class="pair-card" id="pairedDetails" role="region" aria-label="Quota details" tabindex="-1" hidden></div>
+<div class="pair-card" id="inlineActivity" role="region" aria-label="Sample activity today" tabindex="-1" hidden>
+<strong>AI activity today · 2h 14m</strong>
+<p>Claude 1h 32m · ChatGPT 42m</p>
+<p>Sample active time in this browser</p>
+</div>
+<div class="pair-card" id="pairedActivity" role="region" aria-label="AI activity" tabindex="-1" hidden></div>
+</div>
+<p id="pairedNote"></p>
+<section id="ringPicker" aria-labelledby="ringTitle">
+<div class="row">
+<h2 id="ringTitle">Try a design</h2>
+<button id="ringColor" aria-pressed="false">Color rings</button>
+</div>
+<div id="ringChoices" role="group" aria-label="Choose a composer design"></div>
+<p id="ringHint" aria-live="polite"></p>
+</section>
+</div>
+</section>
+<div class="toolbar" id="controls">
+<div class="group"><label for="amount">Remaining</label><input type="range" min="0" max="100" value="62" id="amount"><output for="amount" id="value">62%</output></div>
+<button data-level="8">8%</button><button data-level="62">62%</button><button data-level="99">99%</button>
+<button id="theme" aria-pressed="false">Dark</button>
+<button id="size" aria-pressed="false">Narrow</button>
+</div>
+<div id="gallery"></div>
+<p id="empty" hidden>Pin designs in the shortlist to compare them together.</p>
+<section id="ideas" hidden>
+<p>Each idea had to work beside a clock, fit a narrow composer and communicate a change in capacity. The ten linked entries made the cut. Open any of them to try it.</p>
+</section>
+<footer><span id="guide">Hover or focus an indicator for reset times. Click to keep details open.</span> Sample data only. Nothing is sent.</footer>
+</main>
+<dialog id="studyActivity" aria-label="Sample AI activity">
+<div class="row"><small>OFFLINE PREVIEW</small><button id="dismissActivity">Close</button></div>
+<div class="pair-card" id="studyClock"></div>
+</dialog>
+<dialog id="detail" aria-labelledby="name">
+<div class="row"><h2 id="name">Composer</h2>
+<div class="tools"><button id="prev" aria-label="Previous design">←</button><button id="next" aria-label="Next design">→</button><button id="close">Close</button></div></div>
+<div class="tools">
+<select id="choice" aria-label="Design"></select>
+<select id="site" aria-label="Provider"><option value="claude">Claude</option><option value="chatgpt" selected>ChatGPT</option><option value="gemini">Gemini</option></select>
+<select id="level" aria-label="Sample remaining"><option id="custom" value="62">62% left</option><option value="99">99% left</option><option value="52">52% left</option><option value="8">8% left</option><option value="0">0% left</option><option value="standard">Standard windows</option></select>
+<select id="state" aria-label="Reading"><option>Fresh</option><option>Stale</option><option>Unavailable</option></select>
+</div>
+<div class="tools">
+<label><input type="checkbox" id="native"> Native readings</label>
+<label><input type="checkbox" id="enabled"> Activity on</label>
+<label><input type="checkbox" id="dark"> Dark</label>
+<label><input type="checkbox" id="narrow"> Narrow</label>
+<button id="recap">Preview recap</button>
+</div>
+<iframe title="Synthetic provider composer"></iframe>
+<p id="hint">Open the reading for resets and the clock for activity.</p>
+</dialog>
+<script src="../lib/model.js"></script>
+<script src="icon-directions.js"></script>
+<script src="quota-symbols.js"></script>
+<script src="quota-icons.js"></script>
+<script src="gallery.js"></script>
+<script src="../lib/activity.js"></script>
+<script src="../content/clock.js"></script>
+<script src="paired.js"></script>
+<script src="compare.js"></script>
+<script src="status-bars.js"></script>
+<script src="paired-gallery.js"></script>
+</html>

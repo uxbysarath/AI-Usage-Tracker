@@ -1,0 +1,20 @@
+# Local OS metadata and sensitive local work
+.DS_Store
+Icon[[:cntrl:]]
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
+node_modules/
+
+# Local planning/review and previous candidate artifacts
+/ROADMAP.md
+/docs/store-listing.md
+/docs/store-disclosures.md
+/docs/media/
+/review/*.zip
+/review/*.patch
+/release/*
+!/release/ai-usage-tracker-0.2.2.zip
+!/release/ai-usage-tracker-0.2.2.zip.sha256

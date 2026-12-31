@@ -1,0 +1,15 @@
+# 0.2.2 owner review
+
+Offline checks use fixtures. The following checks still need an installed browser. Use only disposable examples. Keep screenshots of real conversations and downloaded activity files private.
+
+- [x] Isolated Chrome for Testing 159 clean-profile smoke (December 30): verified the earlier 0.2.2 ZIP and registered candidate; service worker and real popup loaded (0.2.2, MV3), three provider sections, refresh alarm, activity off and Enable activity control, no popup page exceptions. Signed out: this does not verify live provider readings or replace owner testing in regular Chrome/Brave. Updated 0.2.2 candidate now passes 50 automated tests and package verification; retest when convenient.
+- [ ] Compare Claude session and weekly remaining percentages and reset times with the signed-in provider. Verify each visible labeled indicator suppresses only its equivalent in the row. Check model limits in details.
+- [ ] Compare ChatGPT account/Codex windows with the corresponding account view where available. Check that feature counts stay separate and no current chat-model quota is inferred. Test signed-out, unavailable and stale states. Verify Gemini counts a successful send once and labels a target as personal.
+- [ ] Check the 26px row inside the composer and the Below chat box setting. Verify Session and Week sit together on the left, including when only Week is available. Hover or focus to see the weekly reset beside Week when space allows. Verify the clock stays in place and the panel stays closed. Click for full details, including the Codex account label for ChatGPT.
+- [ ] Try new chat, navigation, reload, long input, light/dark mode, narrow windows and 200% zoom. Confirm one widget, no covered input/actions and no typing movement on disclosure. Check floating, reset position, hidden mode, popup persistence and toolbar tooltip.
+- [ ] Use Tab, Enter, Space, Escape and outside click. Confirm visible focus, accessible names, return focus and keyboard access to all limits and clock controls. Review with VoiceOver if available.
+- [ ] Enable activity. Interact for a minute, then leave the tab untouched for over 40 seconds. Expect at most 30 seconds of additional credit. Background the tab while generation runs and leave the browser unfocused. Totals should stop. Switch rapidly between two tabs and windows. The combined increase should stay within elapsed foreground time.
+- [ ] Reload and restart Chrome. Verify earlier totals survive without credit for the gap. Check local date, start date, Monday week boundary and recap arithmetic. Pause across tabs, resume and interact again. Compare a local export with the displayed totals. Confirm deletion turns activity off and preserves quotas.
+- [ ] Check that only expected same-provider quota requests run, activity stays local and the extension stores no chat content. Review alert toggle, threshold crossing and reset when observable. Record unavailable plans and untested states.
+
+UI approval, verified live readings, listing review and explicit publication authorization remain separate gates.

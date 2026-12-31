@@ -16,7 +16,8 @@ function el(tag, cls, text) {
 function sparkline(samples) {
   const now = Date.now();
   const span = 7 * 86400e3;
-  const pts = samples.filter((s) => now - s[0] < span).map((s) => [((s[0] - (now - span)) / span) * 100, 28 - (s[1] / 100) * 26]);
+  const recent = samples.filter(s => Array.isArray(s) && s[0] <= now && now - s[0] < span && GaugeModel.validPct(s[1]));
+  const pts = recent.map((s) => [((s[0] - (now - span)) / span) * 100, 28 - (s[1] / 100) * 26]);
   if (pts.length < 6) return null;
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 100 30');
@@ -30,7 +31,10 @@ function sparkline(samples) {
   s.setAttribute('class', 's');
   s.setAttribute('d', line);
   svg.append(area, s);
-  return svg;
+  svg.setAttribute('aria-hidden', 'true');
+  const values = recent.map(s => s[1]);
+  return {svg, summary: 'Recorded usage, last 7 days · ' + Math.min(...values) + '–' + Math.max(...values) + '% used'};
+
 }
 
 function rowEl(r) {
@@ -40,14 +44,10 @@ function rowEl(r) {
   row.append(l);
   if (r.pct !== null && r.pct !== undefined) {
     const bar = el('div', 'bar');
+    bar.setAttribute('aria-hidden', 'true');
     const f = el('i', r.tone === 'ok' ? '' : r.tone);
-    f.style.width = r.pct + '%';
+    f.style.width = r.fill + '%';
     bar.append(f);
-    if (r.pace) {
-      const u = el('u');
-      u.style.left = Math.round(r.pace.elapsed * 100) + '%';
-      bar.append(u);
-    }
     row.append(bar);
   }
   const sub = el('div', 'sub');
@@ -67,6 +67,7 @@ function serviceEl(s, hist) {
   if (!s.rows.length) {
     box.append(el('div', 'msg' + (s.state === 'error' ? ' err' : ''), s.message));
     const go = el('button', 'go', 'Open ' + HOSTS[s.key]);
+    go.id = 'open-' + s.key;
     go.onclick = () => chrome.tabs.create({ url: SITES[s.key] });
     box.append(go);
     return box;
@@ -75,30 +76,23 @@ function serviceEl(s, hist) {
   s.rows.forEach((r) => box.append(rowEl(r)));
   s.extras.forEach((r) => box.append(rowEl(r)));
   if (spark) {
-    box.append(el('div', 'cap', 'Session usage, last 7 days'));
-    box.append(spark);
+    box.append(el('div', 'cap', spark.summary));
+    box.append(spark.svg);
   }
   if (s.message) box.append(el('div', 'msg err', s.message));
   else if (s.note) box.append(el('div', 'msg', s.note));
   return box;
 }
 
-function bestPick(all) {
-  const live = KEYS.map((k) => all[k]).filter((s) => s.primary && s.primary.pct !== null);
-  if (live.length < 2) return '';
-  live.sort((a, b) => a.primary.pct - b.primary.pct);
-  const top = live[0];
-  return top.primary.pct <= 50 ? top.name + ' has the most room' : '';
-}
-
 function render() {
   const settings = Object.assign({ display: 'inline', alerts: true, caps: {} }, data.settings);
   const all = GaugeModel.all(data, settings, Date.now());
+  const focusedSite = main.contains(document.activeElement) && document.activeElement.id;
   main.replaceChildren();
   // Services with data first, empty ones last.
   const order = KEYS.slice().sort((a, b) => (all[b].rows.length ? 1 : 0) - (all[a].rows.length ? 1 : 0));
   for (const k of order) main.append(serviceEl(all[k], data.hist && data.hist[k]));
-  $('#best').textContent = bestPick(all);
+  if (focusedSite) document.getElementById(focusedSite)?.focus();
   $('#display').value = settings.display;
   $('#alerts').checked = settings.alerts !== false;
   for (const k of ['chatgpt', 'gemini']) if (document.activeElement !== $('#cap-' + k)) $('#cap-' + k).value = (settings.caps && settings.caps[k]) || '';
@@ -113,6 +107,7 @@ async function save(patch) {
   const cur = (await chrome.storage.local.get('settings')).settings || {};
   await chrome.storage.local.set({ settings: { ...cur, ...patch } });
 }
+$('#reset-position').onclick = () => chrome.storage.local.set(Object.fromEntries(KEYS.map(k => ['pos:' + k, {right:16,bottom:16}])));
 $('#display').onchange = (e) => save({ display: e.target.value });
 $('#alerts').onchange = (e) => save({ alerts: e.target.checked });
 for (const k of ['chatgpt', 'gemini']) {
@@ -122,7 +117,11 @@ for (const k of ['chatgpt', 'gemini']) {
   };
 }
 
-chrome.storage.onChanged.addListener(load);
+const clock = GaugeClock.mount($('#clock'));
+$('#activity').addEventListener('toggle', e => e.target.open ? clock.open() : clock.close());
+chrome.storage.onChanged.addListener(changes => {
+  if (Object.keys(changes).some(k => KEYS.includes(k) || k === 'settings' || k === 'hist')) load();
+});
 chrome.runtime.sendMessage({ type: 'refresh-claude' }).catch(() => {});
 setInterval(render, 30000);
 load();
